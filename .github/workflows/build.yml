@@ -1,0 +1,89 @@
+name: Buchhaltung 1.2.2
+on:
+  push:
+    paths: ['.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          base64 -d builds/v1.2.2/package.b64 > package.zip
+          echo '8419c210012096d62ea637d068466f082720975b336721544c92bc0781710f48  package.zip' | sha256sum -c -
+          unzip -q package.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: npm ci --omit=dev --prefix desktop && node desktop/test/optional-quote.cjs && python3 android/prepare.py && gradle -p android assembleRelease
+      - name: APK signieren und prüfen
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          mkdir -p result
+          if [[ -n "$KS" ]]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/wa-ci.p12"
+          else
+            test "$GITHUB_RUN_NUMBER" = 1
+            PW=$(openssl rand -hex 32)
+            echo "::add-mask::$PW"
+            export PW
+            keytool -genkeypair -keystore "$RUNNER_TEMP/wa-ci.p12" -storepass:env PW -alias buchhaltung -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=WA-Ci Buchhaltung"
+            printf '%s' "$PW" > "$RUNNER_TEMP/password"
+            cat > "$RUNNER_TEMP/cert.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUf6LLcTHU/61O9PAW7sqASoVKRXkwDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhV0EtQ2kgQW5kcm9pZCBTY2hsdWVzc2Vsc2ljaGVydW5n
+          MB4XDTI2MTIxMTEzMDgzMFoXDTM2MTIwODEzMDgzMFowLDEqMCgGA1UEAwwhV0Et
+          Q2kgQW5kcm9pZCBTY2hsdWVzc2Vsc2ljaGVydW5nMIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEAnZW0Seu8eTL5jd/dxASDl3ftG+rq0eMpK1mArERmUaxc
+          kVI3CLX1L6OMr2qfqbHw4RpHfUo/HeiFyIC5vDcZMjm2lnoqcF9nlQBK9ASoJ1rB
+          GJFV0IvZsoFdOGQQCT9gKlhLUG4gVq9uVbSqxWKAgWlsob38QrKn2LHmibosJ0ik
+          VSX/wkiWh08EuujxoDv7BavBN4h/2gC5rIU0zWFhIAwuDhrbfM5OdkMKLIldpeT+
+          35BJCcsXJ099R0Bq3L84Pz7HQ6Bw78qIuKWxqZHA8qd9F6s2l2LKPj6q5Y/i1y+f
+          3KmGpBZEVFu6r+H8KxsGVJta+QzB/OrulfW2+Tggjs4cJqdAYlSP3Ty8pCmB7LdH
+          Uk1+J6//XqgMdGFK/zihROezdhoAkCJBh30vweOLsV/HRGmxtNUJNN8FmhR0yE+0
+          YNLIBfDz7r5gFPmvevZKYIioOPnRjmANr5f6weQmlJOJdPTTvSj8ZE3GOSgg78+o
+          3Iltt/fLrDcmCdrhJVMdAgMBAAGjUzBRMB0GA1UdDgQWBBTuo59pV8N3LKPGZuiS
+          lYRukB0G1TAfBgNVHSMEGDAWgBTuo59pV8N3LKPGZuiSlYRukB0G1TAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCZ71fVrekxX1la4gCCVWndwAZW
+          C5GqL0WZDRlhJuKsr5uphTbLHS2j3uBRPVaa4VTyrvKhqzviOK1/r/vQ0IHmATP2
+          pdhaDBTLA8+p8CPKKcVHnjJTFFcxYcuRnaQbqzWognzhyf5O7w98HxkfccTN2J8S
+          zW0AnGExWtNSV4dtjNIZ2ypWUyEekjmU7XLqBBHGFEwupf3yKWCtFTepFerksQNV
+          u/fi3qxMSGTm3SMp+5gseKemhAOMgq2j7u7vgMuND8BE3uAOeDVblONYEipCrLeY
+          gSWYBJ0QM5bjRAtvJzOQI8nEgqT51O0xE5YMgkSC6PxBARJWNNC7hlqRERLaa/JJ
+          xItDa4v5269/0UmD09hQrLAiORdqJgnx8S4AcvE0+7JtoRxk6VRskSmP/hJyAdr+
+          N7eFzZxfPH67PDqmG1Fcw6rvrjtft9uHpnyieNszt9bGCJY88dwYuqm/GhbMP0AA
+          JmzFy42vjeliYgm7k8YUb5jg29rwB7UVyP+e/kA=
+          -----END CERTIFICATE-----
+          CERT
+            tar -C "$RUNNER_TEMP" -czf - wa-ci.p12 password | openssl cms -encrypt -binary -aes256 -outform DER -out result/Android-Sicherung.cms "$RUNNER_TEMP/cert.pem"
+          fi
+          export PW
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/wa-ci.p12" --ks-pass env:PW --out result/WA-Ci-Buchhaltung-1.2.2.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$bt/apksigner" verify --verbose result/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.2.2
+          path: result/
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: base64 -d builds/v1.2.2/package.b64 > package.zip && unzip -q package.zip
+      - run: npm ci && npm run dist:win -- --publish never
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-1.2.2
+          path: desktop/dist/*.exe
