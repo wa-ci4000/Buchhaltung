@@ -35,7 +35,7 @@ jobs:
           if [[ -n "$KS" ]]; then
             echo "$KS" | base64 -d > "$RUNNER_TEMP/wa-ci.p12"
           else
-            test "$GITHUB_RUN_NUMBER" = 1
+            test "$GITHUB_RUN_NUMBER" = 3 && test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Für Updates den gesicherten Android-Keystore hinterlegen"; exit 1; }
             PW=$(openssl rand -hex 32)
             echo "::add-mask::$PW"
             export PW
@@ -77,13 +77,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Android-1.2.2
-          path: result/
+          path: result/*.apk
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Android-Schluesselsicherung
+          path: result/*.cms
+          if-no-files-found: ignore
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - shell: bash
-        run: base64 -d builds/v1.2.2/package.b64 > package.zip && unzip -q package.zip
+        run: base64 -d builds/v1.2.2/package.b64 > package.zip && python -m zipfile -e package.zip .
       - run: npm ci && npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
