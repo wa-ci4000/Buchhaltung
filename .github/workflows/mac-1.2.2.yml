@@ -1,7 +1,10 @@
 name: Mac-DMG 1.2.2
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/mac-1.2.2.yml']
   push:
+    branches: [main]
     paths: ['.github/workflows/mac-1.2.2.yml']
 permissions:
   contents: read
@@ -50,6 +53,17 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
+          if [[ -z "$CSC_LINK" ]]; then
+            app=$(find dist -maxdepth 2 -name '*.app' -type d -print -quit)
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            stage=$(mktemp -d)
+            ditto "$app" "$stage/$(basename "$app")"
+            ln -s /Applications "$stage/Applications"
+            hdiutil create -volname 'WA-Ci Buchhaltung' -srcfolder "$stage" -format UDZO "dist/WA-Ci-mac-$ARCH-lokal.dmg"
+            hdiutil verify "dist/WA-Ci-mac-$ARCH-lokal.dmg"
+            exit 0
+          fi
           for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             if [[ -z "${!name}" ]]; then echo "::error::Secret $name fehlt"; exit 1; fi
           done
@@ -105,9 +119,7 @@ jobs:
           xcrun stapler validate "$dmg"
           codesign --verify --verbose=2 "$dmg"
           shasum -a 256 "$dmg"
-      - name: Notarisiertes DMG zum bestehenden Release hinzufügen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload verwaltung-v1.2.2 package/desktop/dist/WA-Ci-mac-${{ matrix.arch }}-notarisiert.dmg --clobber
-    permissions:
-      contents: write
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}-1.2.2
+          path: package/desktop/dist/*.dmg
