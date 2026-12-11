@@ -1,7 +1,10 @@
 name: Mac-DMG 1.2.2
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/mac-1.2.2.yml']
   push:
+    branches: [main]
     paths: ['.github/workflows/mac-1.2.2.yml']
 permissions:
   contents: read
