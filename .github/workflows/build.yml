@@ -1,6 +1,9 @@
 name: Buchhaltung 1.2.2
 on:
+  pull_request:
+    paths: ['.github/workflows/build.yml']
   push:
+    branches: [main]
     paths: ['.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
