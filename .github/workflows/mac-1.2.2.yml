@@ -1,0 +1,113 @@
+name: Mac-DMG 1.2.2
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/mac-1.2.2.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifiziertes Baupaket entpacken
+        run: |
+          base64 -D -i builds/v1.2.2/package.b64 -o package.zip
+          echo '8419c210012096d62ea637d068466f082720975b336721544c92bc0781710f48  package.zip' | shasum -a 256 -c -
+          python3 -m zipfile -e package.zip package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+      - run: npm ci
+        working-directory: package/desktop
+      - run: node test/optional-quote.cjs && npm test
+        working-directory: package/desktop
+      - name: macOS-App vorbereiten
+        working-directory: package/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          node -e "const fs=require('fs'); const p=require('./package.json'); p.build.mac.identity=null; p.build.mac.notarize=false; fs.writeFileSync('package.json', JSON.stringify(p,null,2));"
+          npm exec -- electron-builder --mac dir --${{ matrix.arch }} --publish never
+      - name: Developer ID signieren und Apple-Notarisierung durchführen
+        working-directory: package/desktop
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [[ -z "${!name}" ]]; then echo "::error::Secret $name fehlt"; exit 1; fi
+          done
+          signing_dir=$(mktemp -d)
+          keychain="$signing_dir/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 32)
+          trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf "$signing_dir"' EXIT
+          printf '%s' "$CSC_LINK" | base64 -D > "$signing_dir/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security import "$signing_dir/certificate.p12" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk '/Developer ID Application/ {print $2; exit}')
+          test -n "$identity" || { echo "::error::Kein gültiges Developer ID Application-Zertifikat gefunden"; exit 1; }
+          app=$(find dist -maxdepth 2 -name '*.app' -type d -print -quit)
+          test -n "$app"
+          export APP_PATH="$PWD/$app" SIGN_IDENTITY="$identity" SIGN_KEYCHAIN="$keychain"
+          node <<'NODE'
+          const {signAsync} = require('@electron/osx-sign');
+          const path = require('node:path');
+          const app = process.env.APP_PATH;
+          signAsync({
+            app,
+            identity: process.env.SIGN_IDENTITY,
+            keychain: process.env.SIGN_KEYCHAIN,
+            hardenedRuntime: true,
+            binaries: ['askpass', 'receipt-ocr'].map(name => path.join(app, 'Contents/Resources/sftp', name)),
+            gatekeeperAssess: false,
+            timestamp: 'http://timestamp.apple.com/ts01'
+          }).catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
+          codesign --verify --deep --strict "$app"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -E 'flags=.*runtime'
+          ditto -c -k --keepParent "$app" "$signing_dir/application.zip"
+          xcrun notarytool submit "$signing_dir/application.zip" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --output-format json > "$signing_dir/app-result.json"
+          jq -e '.status == "Accepted"' "$signing_dir/app-result.json"
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          stage="$signing_dir/dmg"
+          mkdir "$stage"
+          ditto "$app" "$stage/$(basename "$app")"
+          ln -s /Applications "$stage/Applications"
+          dmg="$PWD/dist/WA-Ci-mac-$ARCH-notarisiert.dmg"
+          hdiutil create -volname 'WA-Ci Buchhaltung' -srcfolder "$stage" -format UDZO "$dmg"
+          codesign --sign "$identity" --keychain "$keychain" --timestamp "$dmg"
+          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --output-format json > "$signing_dir/dmg-result.json"
+          jq -e '.status == "Accepted"' "$signing_dir/dmg-result.json"
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+          codesign --verify --verbose=2 "$dmg"
+          shasum -a 256 "$dmg"
+      - name: Notarisiertes DMG zum bestehenden Release hinzufügen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload verwaltung-v1.2.2 package/desktop/dist/WA-Ci-mac-${{ matrix.arch }}-notarisiert.dmg --clobber
+    permissions:
+      contents: write
