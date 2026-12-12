@@ -1,0 +1,50 @@
+name: WA-Ci 1.2.3
+on:
+  pull_request:
+    paths: ['.github/workflows/build-1.2.3.yml', 'builds/v1.2.3/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          $bytes = [Convert]::FromBase64String((Get-Content 'builds/v1.2.3/package.b64' -Raw))
+          [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
+          if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
+          Expand-Archive package.zip -DestinationPath .
+      - run: npm ci && node test/optional-quote.cjs && npm run dist:win -- --publish never
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-1.2.3
+          path: desktop/dist/*Setup*.exe
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          base64 -d builds/v1.2.3/package.b64 > package.zip
+          echo '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d  package.zip' | sha256sum -c -
+          unzip -q package.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: npm ci --omit=dev --prefix desktop && node desktop/test/optional-quote.cjs && python3 android/prepare.py && gradle -p android assembleRelease
+      - run: |
+          mkdir -p result
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk result/
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          cp "$tools/lib/apksigner.jar" result/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.2.3-Signiervorbereitung
+          path: result/
+          if-no-files-found: error
