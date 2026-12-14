@@ -23,7 +23,7 @@ jobs:
           node --check desktop/renderer/office.js
           node --check desktop/main.js
           Select-String -Path desktop/main.js -Pattern 'prepareInvoicePrintHtml'
-          Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 42mm 0\}'
+          Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 1.7in 0\}'
       - name: Repeated footer regression test with real Chromium PDF
         run: |
           npm ci
