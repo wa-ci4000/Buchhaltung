@@ -23,7 +23,7 @@ if (office.includes(oldPrint)) {
 } else if (!office.includes(newPrint)) {
   throw new Error('Invoice CSS: expected print layout was not found; refusing to patch an unknown layout.');
 }
-const oldLineNet = /  function lineNet\\(line\\)\\{\\r?\\n    return afterDiscount\\(Math\\.round\\(line\\.qty\\*line\\.cents\\/1000\\),line\\.discount\\);\\r?\\n  \\}/;
+const oldLineNet = /  function lineNet\(line\)\{\r?\n    return afterDiscount\(Math\.round\(line\.qty\*line\.cents\/1000\),line\.discount\);\r?\n  \}/;
 const newLineNet = [
   '  function lineNet(line){',
   '    return afterDiscount(Math.round(line.qty*line.cents/1000),line.discount);',
@@ -31,7 +31,7 @@ const newLineNet = [
   '  const linePriceMarkup=line=>line.discount',
   '    ? \'<del>\'+money(Math.round(line.qty*line.cents/1000))+\'</del><span class="discountedAmount">\'+money(lineNet(line))+\'</span>\'',
   '    : money(lineNet(line));'
-].join('\\n');
+].join('\n');
 if (oldLineNet.test(office)) {
   office = office.replace(oldLineNet, newLineNet);
 } else if (!office.includes('const linePriceMarkup=')) {
