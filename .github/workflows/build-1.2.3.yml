@@ -24,7 +24,14 @@ jobs:
           node --check desktop/main.js
           Select-String -Path desktop/main.js -Pattern 'invPrintFooter|executeJavaScript'
           Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 42mm 0\}'
-      - run: npm ci && node test/optional-quote.cjs && npm run dist:win -- --publish never
+      - name: Repeated footer regression test with real Chromium PDF
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check -q pypdf
+          npx electron ../patches/test-invoice-footer.cjs
+          node test/optional-quote.cjs
+        working-directory: desktop
+      - run: npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
