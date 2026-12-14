@@ -29,8 +29,17 @@ jobs:
           npm ci
           python -m pip install --disable-pip-version-check -q pypdf
           npx electron ../patches/test-invoice-footer.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node test/optional-quote.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         working-directory: desktop
+      - name: Upload invoice footer PDF diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Invoice-footer-regression-pdf
+          path: desktop/invoice-footer-probe.pdf
+          if-no-files-found: warn
       - run: npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
