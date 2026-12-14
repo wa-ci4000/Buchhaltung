@@ -55,21 +55,36 @@ async function run() {
       'assert len(reader.pages) >= 4, f"Expected >=4 pages, got {len(reader.pages)}"',
       'ys = []',
       'for number, page in enumerate(reader.pages, 1):',
-      '    positions = []',
+      '    chunks = []',
       '    def visit(text, cm, tm, font, size):',
-      '        if marker in text: positions.append(float(tm[5]))',
+      '        if text: chunks.append((text, float(tm[5])))',
       '    page.extract_text(visitor_text=visit)',
-      '    assert positions, f"Missing footer on PDF page {number}"',
-      '    y = min(positions)',
+      '    page_text = page.extract_text() or ""',
+      '    assert marker in page_text, f"Missing footer on PDF page {number}; extracted text: {page_text[-240:]!r}"',
+      '    compact = "".join(ch for chunk, y in chunks for ch in chunk if not ch.isspace())',
+      '    index = compact.find(marker)',
+      '    if index >= 0:',
+      '        compact_offset = 0',
+      '        y = None',
+      '        for chunk, chunk_y in chunks:',
+      '            for ch in chunk:',
+      '                if not ch.isspace():',
+      '                    if compact_offset == index: y = chunk_y; break',
+      '                    compact_offset += 1',
+      '            if y is not None: break',
+      '    else:',
+      '        y = min((chunk_y for chunk, chunk_y in chunks if chunk.strip()), default=None)',
+      '    assert y is not None, f"Could not locate footer text coordinates on page {number}"',
       '    assert 0 <= y <= 45, f"Footer on page {number} is not at the physical bottom (y={y:.1f} pt)"',
       '    ys.append(round(y, 1))',
       'print(f"PASS: {len(reader.pages)} PDF pages; footer found at bottom on every page (y={ys} pt)")'
-    ].join('\n');
+    ].join('\\n');
     const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
+    if (verification.stdout) process.stdout.write(verification.stdout);
+    if (verification.stderr) process.stderr.write(verification.stderr);
     if (verification.status !== 0) {
       throw new Error(verification.stderr || verification.stdout || 'PDF footer assertion failed.');
     }
-    process.stdout.write(verification.stdout);
   } finally {
     window.destroy();
     app.quit();
