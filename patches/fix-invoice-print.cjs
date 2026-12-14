@@ -87,10 +87,10 @@ const oldLoad = "    await preview.loadURL('data:text/html;charset=utf-8,'+encod
 const newLoad = [
   '    const printHtml = prepareInvoicePrintHtml(a.html);',
   "    await preview.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(printHtml));"
-].join('\\n');
+].join('\n');
 
 if (main.includes(oldLoad)) {
-  main = "const { prepareInvoicePrintHtml } = require('./invoice-print');\\n" + main.replace(oldLoad, newLoad);
+  main = "const { prepareInvoicePrintHtml } = require('./invoice-print');\n" + main.replace(oldLoad, newLoad);
 } else if (!main.includes('prepareInvoicePrintHtml')) {
   throw new Error('Invoice print pipeline: expected preview.loadURL call was not found; refusing to patch an unknown print path.');
 }
