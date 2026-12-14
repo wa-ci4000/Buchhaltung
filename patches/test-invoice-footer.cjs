@@ -8,6 +8,34 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { prepareInvoicePrintHtml } = require('../desktop/invoice-print');
 
+function testIndividualDiscountMarkup() {
+  const officePath = path.join(__dirname, '..', 'desktop', 'renderer', 'office.js');
+  const source = fs.readFileSync(officePath, 'utf8');
+  const start = source.indexOf('  function lineNet(line){');
+  const end = source.indexOf('  function amounts(', start);
+  if (start < 0 || end < 0) throw new Error('Discount pricing helpers were not found in office.js.');
+  const helpers = source.slice(start, end);
+  const makeMarkup = new Function(
+    'money',
+    'afterDiscount',
+    helpers + '\\nreturn linePriceMarkup;'
+  )(
+    cents => (cents / 100).toFixed(2) + ' EUR',
+    (cents, percent = 0) => Math.round(cents * (10000 - Math.round(percent * 100)) / 10000)
+  );
+  const discounted = makeMarkup({ qty: 1000, cents: 100000, discount: 10 });
+  const expected = '<del>1000.00 EUR</del><span class="discountedAmount">900.00 EUR</span>';
+  if (discounted !== expected) {
+    throw new Error('10% position discount display is wrong: ' + discounted);
+  }
+  const regular = makeMarkup({ qty: 1000, cents: 100000, discount: 0 });
+  if (regular !== '1000.00 EUR' || regular.includes('<del>')) {
+    throw new Error('A position without discount must display its original price only.');
+  }
+}
+
+testIndividualDiscountMarkup();
+
 const marker = 'FOOTER_EVERY_PAGE_REGRESSION_MARKER';
 const rows = Array.from({ length: 100 }, (_, i) =>
   '<section class="row">Position ' + (i + 1) + ' – Inhalt der mehrseitigen Testrechnung</section>'
@@ -21,7 +49,7 @@ html, body { margin: 0; padding: 0; }
 .row { height: 12mm; box-sizing: border-box; border-bottom: .3mm solid #ddd; break-inside: avoid; }
 </style></head><body>
 <article class="invoicePage">${rows}
-<div class="invFoot"><div style="width:210mm;height:38mm;background:#f4f9fd"></div><div class="invTax">${marker}</div></div>
+<div class="invFoot"><div style="width:210mm;height:38mm;background:#1a75bc"></div><div class="invTax">${marker}</div></div>
 </article>
 </body></html>`;
 
@@ -51,6 +79,7 @@ async function run() {
     const python = [
       'import sys',
       'from pypdf import PdfReader',
+      'import fitz',
       'reader = PdfReader(sys.argv[1])',
       'marker = sys.argv[2]',
       'assert len(reader.pages) >= 4, f"Expected >=4 pages, got {len(reader.pages)}"',
@@ -70,6 +99,19 @@ async function run() {
       '    y = marker_chunks[0][1]',
       '    assert 0 <= y <= 85, f"Footer on page {number} is not in the bottom 85 pt (y={y:.1f} pt)"',
       '    ys.append(round(y, 1))',
+      'doc = fitz.open(sys.argv[1])',
+      'for number, page in enumerate(doc, 1):',
+      '    pix = page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False)',
+      '    row = pix.height - 1',
+      '    start_x, end_x = int(pix.width * 0.1), int(pix.width * 0.9)',
+      '    reaches_edge = False',
+      '    for x in range(start_x, end_x):',
+      '        offset = row * pix.stride + x * pix.n',
+      '        r, g, b = pix.samples[offset:offset+3]',
+      '        if abs(r-26) <= 12 and abs(g-117) <= 12 and abs(b-188) <= 12:',
+      '            reaches_edge = True',
+      '            break',
+      '    assert reaches_edge, f"Footer background has a white gap at the bottom edge of PDF page {number}"',
       'print(f"PASS: {len(reader.pages)} PDF pages; native footer on every page, y={ys} pt from bottom")'
     ].join('\n');
     const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
