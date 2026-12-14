@@ -25,7 +25,7 @@ body > .invFoot {
   display: flex; align-items: flex-end; font: 9pt Arial, sans-serif;
 }
 </style></head><body>
-<article class="invoicePage">${rows}<footer class="invFoot">${marker}</footer></article>
+<article class="invoicePage">${rows}<div class="invFoot"><div class="invTax">${marker}</div></div></article>
 </body></html>`;
 
 async function run() {
@@ -33,7 +33,7 @@ async function run() {
   const window = new BrowserWindow({ show: false });
   try {
     const printHtml = prepareInvoicePrintHtml(html);
-    const footerIndex = printHtml.indexOf('<footer class="invFoot"');
+    const footerIndex = printHtml.indexOf('<div class="invFoot"');
     const articleEnd = printHtml.indexOf('</article>');
     if (footerIndex < 0 || articleEnd < 0 || footerIndex < articleEnd) {
       throw new Error('Footer was not moved outside the multi-page invoice container.');
