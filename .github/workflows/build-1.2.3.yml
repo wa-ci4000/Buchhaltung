@@ -22,7 +22,7 @@ jobs:
           node patches/fix-invoice-print.cjs
           node --check desktop/renderer/office.js
           node --check desktop/main.js
-          Select-String -Path desktop/main.js -Pattern 'invPrintFooter|executeJavaScript'
+          Select-String -Path desktop/main.js -Pattern 'prepareInvoicePrintHtml'
           Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 42mm 0\}'
       - name: Repeated footer regression test with real Chromium PDF
         run: |
@@ -51,7 +51,7 @@ jobs:
           node patches/fix-invoice-print.cjs
           node --check desktop/renderer/office.js
           node --check desktop/main.js
-          grep -n "invPrintFooter" desktop/main.js
+          grep -n "prepareInvoicePrintHtml" desktop/main.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
