@@ -41,7 +41,7 @@ jobs:
       - name: Repeated footer regression test with real Chromium PDF
         run: |
           npm ci
-          python -m pip install --disable-pip-version-check -q pypdf
+          python -m pip install --disable-pip-version-check -q pypdf pymupdf
           npx electron ../patches/test-invoice-footer.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node test/optional-quote.cjs
