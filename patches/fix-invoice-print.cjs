@@ -23,6 +23,37 @@ if (office.includes(oldPrint)) {
 } else if (!office.includes(newPrint)) {
   throw new Error('Invoice CSS: expected print layout was not found; refusing to patch an unknown layout.');
 }
+const oldLineNet = /  function lineNet\\(line\\)\\{\\r?\\n    return afterDiscount\\(Math\\.round\\(line\\.qty\\*line\\.cents\\/1000\\),line\\.discount\\);\\r?\\n  \\}/;
+const newLineNet = [
+  '  function lineNet(line){',
+  '    return afterDiscount(Math.round(line.qty*line.cents/1000),line.discount);',
+  '  }',
+  '  const linePriceMarkup=line=>line.discount',
+  '    ? \'<del>\'+money(Math.round(line.qty*line.cents/1000))+\'</del><span class="discountedAmount">\'+money(lineNet(line))+\'</span>\'',
+  '    : money(lineNet(line));'
+].join('\\n');
+if (oldLineNet.test(office)) {
+  office = office.replace(oldLineNet, newLineNet);
+} else if (!office.includes('const linePriceMarkup=')) {
+  throw new Error('Invoice pricing: lineNet helper was not found; refusing to patch an unknown price calculation.');
+}
+
+const oldAmountCss = '.invAmount{text-align:right;white-space:nowrap}';
+const newAmountCss = oldAmountCss + '.invAmount del{display:block;color:#8b9298;font-size:8.6pt;font-weight:normal;text-decoration:line-through;margin:0 0 2pt}.invAmount .discountedAmount{display:block;font-size:11.4pt;font-weight:bold;color:#12242b}';
+if (office.includes(oldAmountCss)) {
+  office = office.replace(oldAmountCss, newAmountCss);
+} else if (!office.includes('.invAmount .discountedAmount')) {
+  throw new Error('Invoice CSS: expected amount column styling was not found.');
+}
+
+const oldLineAmount = '<strong class="invAmount">${money(lineNet(l))}</strong></div>';
+const newLineAmount = '<strong class="invAmount">${linePriceMarkup(l)}</strong></div>';
+if (office.includes(oldLineAmount)) {
+  office = office.replace(oldLineAmount, newLineAmount);
+} else if (!office.includes('${linePriceMarkup(l)}')) {
+  throw new Error('Invoice renderer: expected line amount markup was not found.');
+}
+
 fs.writeFileSync(officeFile, office, 'utf8');
 
 // Chromium's native footerTemplate is rendered in the page margin area and
