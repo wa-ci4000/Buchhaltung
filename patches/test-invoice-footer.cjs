@@ -58,7 +58,7 @@ async function run() {
       '    assert 0 <= y <= 45, f"Footer on page {number} is not at the physical bottom (y={y:.1f} pt)"',
       '    ys.append(round(y, 1))',
       'print(f"PASS: {len(reader.pages)} PDF pages; footer found at bottom on every page (y={ys} pt)")'
-    ].join('\\n');
+    ].join('\n');
     const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
     if (verification.status !== 0) {
       throw new Error(verification.stderr || verification.stdout || 'PDF footer assertion failed.');
