@@ -17,6 +17,10 @@ jobs:
           Expand-Archive package.zip -DestinationPath .
           Write-Host "=== SOURCE FILE INVENTORY ==="
           Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.html','.css','.js','.jsx','.ts','.tsx','.vue' } | Select-Object -First 100 -ExpandProperty FullName
+          Write-Host "=== INVOICE PRINT CSS AFTER PATCH ==="
+          Get-Content desktop/renderer/office.js | Select-Object -Skip 60 -First 24
+          Write-Host "=== ELECTRON PRINT PIPELINE ==="
+          Get-ChildItem desktop -Recurse -File -Filter *.js | Select-String -Pattern "printToPDF|webContents\.print|window\.print|\.print\(" -Context 2,3 | Select-Object -First 80 | ForEach-Object { $_.ToString() }
           Write-Host "=== PRINT / INVOICE MATCHES ==="
           Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.html','.css','.js','.jsx','.ts','.tsx','.vue' } | Select-String -Pattern 'footer|@page|page-break|break-inside|invoice|print' -Context 2,3 | Select-Object -First 100 | ForEach-Object { $_.ToString() }
       - name: Mehrseitiges Rechnungsdrucklayout anwenden
