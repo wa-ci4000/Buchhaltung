@@ -24,6 +24,20 @@ jobs:
           node --check desktop/main.js
           Select-String -Path desktop/main.js -Pattern 'prepareInvoicePrintHtml'
           Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 1.7in 0\}'
+      - name: Export invoice source for focused diagnostics
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force -Path diagnostics | Out-Null
+          Copy-Item desktop/renderer/office.js diagnostics/office.js
+          Copy-Item desktop/main.js diagnostics/main.js
+          Select-String -Path desktop/renderer/office.js -Pattern 'rabatt|discount|percent|lineItem|unitPrice|itemPrice|invItem|invFoot|@page' -Context 3,5 | Out-String -Width 400 | Set-Content diagnostics/matches.txt
+      - name: Upload invoice source diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Invoice-source-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
       - name: Repeated footer regression test with real Chromium PDF
         run: |
           npm ci
