@@ -6,6 +6,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { prepareInvoicePrintHtml } = require('../desktop/invoice-print');
 
 const marker = 'FOOTER_EVERY_PAGE_REGRESSION_MARKER';
 const rows = Array.from({ length: 100 }, (_, i) =>
@@ -24,15 +25,20 @@ body > .invFoot {
   display: flex; align-items: flex-end; font: 9pt Arial, sans-serif;
 }
 </style></head><body>
-<article class="invoicePage">${rows}</article>
-<footer class="invFoot">${marker}</footer>
+<article class="invoicePage">${rows}<footer class="invFoot">${marker}</footer></article>
 </body></html>`;
 
 async function run() {
   await app.whenReady();
   const window = new BrowserWindow({ show: false });
   try {
-    await window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    const printHtml = prepareInvoicePrintHtml(html);
+    const footerIndex = printHtml.indexOf('<footer class="invFoot"');
+    const articleEnd = printHtml.indexOf('</article>');
+    if (footerIndex < 0 || articleEnd < 0 || footerIndex < articleEnd) {
+      throw new Error('Footer was not moved outside the multi-page invoice container.');
+    }
+    await window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(printHtml));
     const pdf = await window.webContents.printToPDF({
       pageSize: 'A4',
       printBackground: true,
