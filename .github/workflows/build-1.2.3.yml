@@ -15,6 +15,10 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
           if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
           Expand-Archive package.zip -DestinationPath .
+          Write-Host "=== SOURCE FILE INVENTORY ==="
+          Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.html','.css','.js','.jsx','.ts','.tsx','.vue' } | Select-Object -First 100 -ExpandProperty FullName
+          Write-Host "=== PRINT / INVOICE MATCHES ==="
+          Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.html','.css','.js','.jsx','.ts','.tsx','.vue' } | Select-String -Pattern 'footer|@page|page-break|break-inside|invoice|print' -Context 2,3 | Select-Object -First 100 | ForEach-Object { $_.ToString() }
       - run: npm ci && node test/optional-quote.cjs && npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
