@@ -119,6 +119,11 @@ if (main.includes(oldPdf)) {
 fs.writeFileSync(mainFile, main, 'utf8');
 
 if (!office.includes(newPage) || !office.includes(newPrint) ||
+    !office.includes('const linePriceMarkup=') ||
+    !office.includes('${linePriceMarkup(l)}') ||
+    !office.includes('.invAmount .discountedAmount') ||
+    !helperSource.includes('bottom:0px!important') ||
+    !helperSource.includes('margin:0px 0px 0px 0px!important') ||
     !main.includes('function prepareInvoicePrintHtml') ||
     !main.includes('displayHeaderFooter:true') ||
     !main.includes('footerTemplate:printData.footerTemplate') ||
