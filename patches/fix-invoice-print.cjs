@@ -97,7 +97,7 @@ if (main.includes(oldLoad)) {
 fs.writeFileSync(mainFile, main, 'utf8');
 
 if (!office.includes(newPage) || !office.includes(newPrint) ||
-    !main.includes('prepareInvoicePrintHtml') || main.includes('executeJavaScript') ||
+    !main.includes('function prepareInvoicePrintHtml') || main.includes("require('./invoice-print')") || main.includes('executeJavaScript') ||
     !fs.existsSync(helperFile)) {
   throw new Error('Invoice print patch verification failed.');
 }
