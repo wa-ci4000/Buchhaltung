@@ -90,7 +90,10 @@ const newLoad = [
 ].join('\n');
 
 if (main.includes(oldLoad)) {
-  main = "const { prepareInvoicePrintHtml } = require('./invoice-print');\n" + main.replace(oldLoad, newLoad);
+  const inlineHelper = helperSource
+    .replace("'use strict';" + String.fromCharCode(10), '')
+    .replace(String.fromCharCode(10) + 'module.exports = { prepareInvoicePrintHtml };' + String.fromCharCode(10), String.fromCharCode(10));
+  main = inlineHelper + String.fromCharCode(10) + main.replace(oldLoad, newLoad);
 } else if (!main.includes('prepareInvoicePrintHtml')) {
   throw new Error('Invoice print pipeline: expected preview.loadURL call was not found; refusing to patch an unknown print path.');
 }
