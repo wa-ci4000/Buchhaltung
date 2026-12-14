@@ -79,7 +79,7 @@ async function run() {
     const python = [
       'import sys',
       'from pypdf import PdfReader',
-      'import fitz',
+      'import pymupdf as fitz',
       'reader = PdfReader(sys.argv[1])',
       'marker = sys.argv[2]',
       'assert len(reader.pages) >= 4, f"Expected >=4 pages, got {len(reader.pages)}"',
