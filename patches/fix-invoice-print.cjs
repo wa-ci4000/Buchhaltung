@@ -81,7 +81,7 @@ const helperSource = [
   "  if (!cleanHtml.includes('</article>')) throw new Error('Invoice print: invoice article is not closed.');",
   "  const footerTemplate = '<style>' +",
   "    'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +",
-  "    '.invoiceFooterFrame{position:absolute!important;left:0!important;right:0!important;bottom:0px!important;width:210mm!important;height:42mm!important;margin:0px!important;padding:0!important;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
+  "    '.invoiceFooterFrame{position:absolute!important;left:0!important;right:0!important;bottom:-1px!important;width:210mm!important;height:42mm!important;margin:0px!important;padding:0!important;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
   "    '.invoiceFooterFrame .invFoot{display:block!important;position:absolute!important;left:0!important;right:0!important;bottom:0px!important;width:210mm!important;margin:0px 0px 0px 0px!important;padding:0!important;transform:none!important;box-sizing:border-box!important;break-inside:avoid!important;}' +",
   "    '.invoiceFooterFrame .invFoot>img{display:block!important;width:100%!important;height:auto!important;max-width:none!important;}' +",
   "    '.invoiceFooterFrame .invTax{position:absolute!important;left:67.2%!important;top:56%!important;font:7.6pt/12pt Arial,sans-serif!important;color:white!important;}' +",
