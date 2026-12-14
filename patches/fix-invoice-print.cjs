@@ -31,6 +31,7 @@ fs.writeFileSync(officeFile, office, 'utf8');
 // fragments across the PDF pages, so an absolute footer is anchored only to
 // the end of the entire invoice. Move the footer to BODY before printToPDF:
 // Chromium then treats it as a page-fixed element and repeats it per page.
+// A real Electron PDF regression test is run by the Windows build workflow.
 const mainFile = path.join(root, 'desktop', 'main.js');
 let main = fs.readFileSync(mainFile, 'utf8');
 const oldLoad = "    await preview.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(a.html));";
