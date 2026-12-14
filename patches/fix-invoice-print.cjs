@@ -9,7 +9,7 @@ const officeFile = path.join(root, 'desktop', 'renderer', 'office.js');
 let office = fs.readFileSync(officeFile, 'utf8');
 
 const oldPage = '@page{size:A4;margin:0}';
-const newPage = '@page{size:A4}';
+const newPage = '@page{size:A4;margin:0 0 1.7in 0}';
 if (office.includes(oldPage)) {
   office = office.replace(oldPage, newPage);
 } else if (!office.includes(newPage)) {
