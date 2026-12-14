@@ -18,7 +18,7 @@ function testIndividualDiscountMarkup() {
   const makeMarkup = new Function(
     'money',
     'afterDiscount',
-    helpers + '\\nreturn linePriceMarkup;'
+    helpers + '\nreturn linePriceMarkup;'
   )(
     cents => (cents / 100).toFixed(2) + ' EUR',
     (cents, percent = 0) => Math.round(cents * (10000 - Math.round(percent * 100)) / 10000)
