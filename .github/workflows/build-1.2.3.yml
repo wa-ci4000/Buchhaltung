@@ -1,5 +1,7 @@
 name: WA-Ci 1.2.3
 on:
+  push:
+    paths: ['.github/workflows/build-1.2.3.yml', 'builds/v1.2.3/**', 'patches/**']
   pull_request:
     paths: ['.github/workflows/build-1.2.3.yml', 'builds/v1.2.3/**', 'patches/**']
   workflow_dispatch:
