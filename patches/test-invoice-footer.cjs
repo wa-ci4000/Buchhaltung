@@ -1,8 +1,7 @@
 'use strict';
 
-// Electron/Chromium regression test for the exact paged-media strategy used by
-// the invoice exporter: one continuous content container plus a BODY-level
-// fixed footer in the reserved @page bottom margin.
+// Electron/Chromium regression test for the paged-media strategy used by the
+// invoice exporter: one continuous content container and a BODY-level footer.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,7 +41,7 @@ async function run() {
     const output = path.join(process.cwd(), 'invoice-footer-probe.pdf');
     fs.writeFileSync(output, pdf);
 
-    const verification = spawnSync('python', ['-c', [
+    const python = [
       'import sys',
       'from pypdf import PdfReader',
       'reader = PdfReader(sys.argv[1])',
@@ -59,8 +58,8 @@ async function run() {
       '    assert 0 <= y <= 45, f"Footer on page {number} is not at the physical bottom (y={y:.1f} pt)"',
       '    ys.append(round(y, 1))',
       'print(f"PASS: {len(reader.pages)} PDF pages; footer found at bottom on every page (y={ys} pt)")'
-    ].join('; '), output, marker], { encoding: 'utf8' });
-
+    ].join('\\n');
+    const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
     if (verification.status !== 0) {
       throw new Error(verification.stderr || verification.stdout || 'PDF footer assertion failed.');
     }
