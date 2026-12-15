@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; }
 .row { height: 12mm; box-sizing: border-box; border-bottom: .3mm solid #ddd; break-inside: avoid; }
 </style></head><body>
 <article class="invoicePage">${rows}
-<div class="invFoot"><div style="width:210mm;height:38mm;background:#1a75bc"></div><div class="invTax">${marker}</div></div>
+<div class="invFoot"><div style="width:100%;height:38mm;background:#1a75bc"></div><div class="invTax">${marker}</div></div>
 </article>
 </body></html>`;
 
@@ -103,16 +103,16 @@ async function run() {
       'for number, page in enumerate(doc, 1):',
       '    pix = page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False)',
       '    row = pix.height - 1',
-      '    start_x, end_x = int(pix.width * 0.1), int(pix.width * 0.9)',
-      '    reaches_edge = False',
-      '    for x in range(start_x, end_x):',
-      '        offset = row * pix.stride + x * pix.n',
+      '    def is_footer_pixel(x, y):',
+      '        offset = y * pix.stride + x * pix.n',
       '        r, g, b = pix.samples[offset:offset+3]',
-      '        if abs(r-26) <= 12 and abs(g-117) <= 12 and abs(b-188) <= 12:',
-      '            reaches_edge = True',
-      '            break',
-      '    assert reaches_edge, f"Footer background has a white gap at the bottom edge of PDF page {number}"',
-      'print(f"PASS: {len(reader.pages)} PDF pages; native footer on every page, y={ys} pt from bottom")'
+      '        return abs(r-26) <= 12 and abs(g-117) <= 12 and abs(b-188) <= 12',
+      '    missing_bottom = [x for x in range(pix.width) if not is_footer_pixel(x, row)]',
+      '    assert not missing_bottom, f"Footer does not touch the entire bottom edge on PDF page {number}; first missing x pixels: {missing_bottom[:12]}"',
+      '    right_top = max(0, pix.height - 130)',
+      '    missing_right = [y for y in range(right_top, pix.height) if not is_footer_pixel(pix.width - 1, y)]',
+      '    assert not missing_right, f"Footer does not touch the right page edge on PDF page {number}; first missing y pixels: {missing_right[:12]}"',
+      'print(f"PASS: {len(reader.pages)} PDF pages; footer touches the full bottom edge and lower right edge with zero offsets; y={ys} pt from bottom")'
     ].join('\n');
     const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
     if (verification.stdout) process.stdout.write(verification.stdout);
