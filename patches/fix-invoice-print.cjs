@@ -80,12 +80,11 @@ const helperSource = [
   "  const cleanHtml = html.slice(0, opening.index) + html.slice(end);",
   "  if (!cleanHtml.includes('</article>')) throw new Error('Invoice print: invoice article is not closed.');",
   "  const footerTemplate = '<style>' +",
-  "    'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;}' +",
-  "    '.invoiceFooterFrame{position:absolute!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:42mm!important;margin:0px!important;padding:0!important;overflow:hidden;box-sizing:border-box!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
-  "    '.invoiceFooterFrame .invFoot{display:block!important;position:absolute!important;left:0!important;right:0!important;bottom:0px!important;width:auto!important;margin:0px 0px 0px 0px!important;padding:0!important;transform:none!important;box-sizing:border-box!important;break-inside:avoid!important;}' +",
-  "    '.invoiceFooterFrame .invFoot>img{display:block!important;width:100%!important;height:auto!important;max-width:none!important;}' +",
-  "    '.invoiceFooterFrame .invTax{position:absolute!important;left:67.2%!important;top:56%!important;font:7.6pt/12pt Arial,sans-serif!important;color:white!important;}' +",
-  "    '</style><div class=\"invoiceFooterFrame\">' + footer + '</div>';",
+  "    'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;}' +",
+  "    '.invFoot{display:block!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;box-sizing:border-box!important;break-inside:avoid!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
+  "    '.invFoot>img{display:block!important;width:100%!important;height:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;}' +",
+  "    '.invTax{position:absolute!important;left:67.2%!important;top:56%!important;font:7.6pt/12pt Arial,sans-serif!important;color:white!important;}' +",
+  "    '</style>' + footer;",
   "  return { html: cleanHtml, footerTemplate };",
   "}",
   "",
@@ -122,11 +121,10 @@ if (!office.includes(newPage) || !office.includes(newPrint) ||
     !office.includes('const linePriceMarkup=') ||
     !office.includes('${linePriceMarkup(l)}') ||
     !office.includes('.invAmount .discountedAmount') ||
-    !helperSource.includes('bottom:0px!important') ||
-    !helperSource.includes('margin:0px 0px 0px 0px!important') ||
-    !helperSource.includes('bottom:0!important;width:auto!important') ||
+    !helperSource.includes('position:fixed!important;left:0!important;right:0!important;bottom:0!important') ||
+    !helperSource.includes('width:auto!important;margin:0!important;padding:0!important') ||
     helperSource.includes('bottom:' + '-1px') ||
-    helperSource.includes('width:210mm!important;height:42mm') ||
+    helperSource.includes('invoiceFooterFrame') ||
     !main.includes('function prepareInvoicePrintHtml') ||
     !main.includes('displayHeaderFooter:true') ||
     !main.includes('footerTemplate:printData.footerTemplate') ||
