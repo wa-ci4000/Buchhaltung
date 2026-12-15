@@ -41,6 +41,14 @@ const rows = Array.from({ length: 100 }, (_, i) =>
   '<section class="row">Position ' + (i + 1) + ' – Inhalt der mehrseitigen Testrechnung</section>'
 ).join('');
 
+
+const officePath = path.join(__dirname, '..', 'desktop', 'renderer', 'office.js');
+const officeSource = fs.readFileSync(officePath, 'utf8');
+const footerImageMatch = /<div class="invFoot"><img src="data:image\\/png;base64,([^"]+)"/.exec(officeSource);
+if (!footerImageMatch) throw new Error('Could not extract the actual embedded invoice footer PNG from office.js.');
+const footerMarkup = '<div class="invFoot"><img src="data:image/png;base64,' +
+  footerImageMatch[1] + '" alt="invoice footer"><div class="invTax">' + marker + '</div></div>';
+
 const html = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 @page { size: A4; margin: 0 0 1.7in 0; }
@@ -49,7 +57,7 @@ html, body { margin: 0; padding: 0; }
 .row { height: 12mm; box-sizing: border-box; border-bottom: .3mm solid #ddd; break-inside: avoid; }
 </style></head><body>
 <article class="invoicePage">${rows}
-<div class="invFoot"><div style="width:100%;height:38mm;background:#1a75bc"></div><div class="invTax">${marker}</div></div>
+${footerMarkup}
 </article>
 </body></html>`;
 
@@ -101,6 +109,10 @@ async function run() {
       '    ys.append(round(y, 1))',
       'doc = fitz.open(sys.argv[1])',
       'for number, page in enumerate(doc, 1):',
+      '    image_info = page.get_image_info(xrefs=True)',
+      '    boxes = [info["bbox"] for info in image_info]',
+      '    edge_images = [box for box in boxes if box[0] <= 0.01 and box[2] >= page.rect.width - 0.01 and box[3] >= page.rect.height - 0.01]',
+      '    assert edge_images, f"Actual footer PNG does not geometrically reach all three page edges on page {number}; image boxes={boxes}, page={page.rect}"',
       '    pix = page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False)',
       '    row = pix.height - 1',
       '    def is_footer_pixel(x, y):',
@@ -112,7 +124,7 @@ async function run() {
       '    right_top = max(0, pix.height - 20)',
       '    missing_right = [y for y in range(right_top, pix.height) if not is_footer_pixel(pix.width - 1, y)]',
       '    assert not missing_right, f"Footer does not touch the right page edge on PDF page {number}; first missing y pixels: {missing_right[:12]}"',
-      'print(f"PASS: {len(reader.pages)} PDF pages; footer touches the full bottom edge and lower right edge with zero CSS offsets and no white edge gaps; y={ys} pt from bottom")'
+      'print(f"PASS: {len(reader.pages)} PDF pages; the real embedded footer PNG reaches the left, right and bottom page edges; no white edge gaps; y={ys} pt from bottom")'
     ].join('\n');
     const verification = spawnSync('python', ['-c', python, output, marker], { encoding: 'utf8' });
     if (verification.stdout) process.stdout.write(verification.stdout);
