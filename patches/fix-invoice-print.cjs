@@ -81,7 +81,7 @@ const helperSource = [
   "  if (!cleanHtml.includes('</article>')) throw new Error('Invoice print: invoice article is not closed.');",
   "  const footerTemplate = '<style>' +",
   "    'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;}' +",
-  "    '.invFoot{display:block!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;box-sizing:border-box!important;break-inside:avoid!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
+  "    '.invFoot{display:block!important;position:fixed!important;left:0!important;right:-0.75pt!important;bottom:-1.5pt!important;width:auto!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;box-sizing:border-box!important;break-inside:avoid!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +",
   "    '.invFoot>img{display:block!important;width:100%!important;height:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;}' +",
   "    '.invTax{position:absolute!important;left:67.2%!important;top:56%!important;font:7.6pt/12pt Arial,sans-serif!important;color:white!important;}' +",
   "    '</style>' + footer;",
@@ -121,9 +121,8 @@ if (!office.includes(newPage) || !office.includes(newPrint) ||
     !office.includes('const linePriceMarkup=') ||
     !office.includes('${linePriceMarkup(l)}') ||
     !office.includes('.invAmount .discountedAmount') ||
-    !helperSource.includes('position:fixed!important;left:0!important;right:0!important;bottom:0!important') ||
+    !helperSource.includes('position:fixed!important;left:0!important;right:-0.75pt!important;bottom:-1.5pt!important') ||
     !helperSource.includes('width:auto!important;margin:0!important;padding:0!important') ||
-    helperSource.includes('bottom:' + '-1px') ||
     helperSource.includes('invoiceFooterFrame') ||
     !main.includes('function prepareInvoicePrintHtml') ||
     !main.includes('displayHeaderFooter:true') ||
