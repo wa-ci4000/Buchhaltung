@@ -44,7 +44,7 @@ const rows = Array.from({ length: 100 }, (_, i) =>
 
 const officePath = path.join(__dirname, '..', 'desktop', 'renderer', 'office.js');
 const officeSource = fs.readFileSync(officePath, 'utf8');
-const footerImageMatch = /<div class="invFoot"><img src="data:image\\/png;base64,([^"]+)"/.exec(officeSource);
+const footerImageMatch = /<div class="invFoot"><img src="data:image[^,]+;base64,([^"]+)"/.exec(officeSource);
 if (!footerImageMatch) throw new Error('Could not extract the actual embedded invoice footer PNG from office.js.');
 const footerMarkup = '<div class="invFoot"><img src="data:image/png;base64,' +
   footerImageMatch[1] + '" alt="invoice footer"><div class="invTax">' + marker + '</div></div>';
