@@ -125,7 +125,7 @@ if (!office.includes(newPage) || !office.includes(newPrint) ||
     !helperSource.includes('bottom:0px!important') ||
     !helperSource.includes('margin:0px 0px 0px 0px!important') ||
     !helperSource.includes('bottom:0!important;width:auto!important') ||
-    helperSource.includes('bottom:-1px') ||
+    helperSource.includes('bottom:' + '-1px') ||
     helperSource.includes('width:210mm!important;height:42mm') ||
     !main.includes('function prepareInvoicePrintHtml') ||
     !main.includes('displayHeaderFooter:true') ||
