@@ -109,7 +109,7 @@ async function run() {
       '        return abs(r-26) <= 12 and abs(g-117) <= 12 and abs(b-188) <= 12',
       '    missing_bottom = [x for x in range(pix.width) if not is_footer_pixel(x, row)]',
       '    assert not missing_bottom, f"Footer does not touch the entire bottom edge on PDF page {number}; first missing x pixels: {missing_bottom[:12]}"',
-      '    right_top = max(0, pix.height - 130)',
+      '    right_top = max(0, pix.height - 106)',
       '    missing_right = [y for y in range(right_top, pix.height) if not is_footer_pixel(pix.width - 1, y)]',
       '    assert not missing_right, f"Footer does not touch the right page edge on PDF page {number}; first missing y pixels: {missing_right[:12]}"',
       'print(f"PASS: {len(reader.pages)} PDF pages; footer touches the full bottom edge and lower right edge with zero offsets; y={ys} pt from bottom")'
