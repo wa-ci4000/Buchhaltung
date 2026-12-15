@@ -1,7 +1,7 @@
 'use strict';
 
-// Electron/Chromium regression test for the paged-media strategy used by the
-// invoice exporter: one continuous content container and a BODY-level footer.
+// Electron/Chromium regression test for the invoice exporter's native PDF
+// footerTemplate, using the exact embedded footer PNG from office.js.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
