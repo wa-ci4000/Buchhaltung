@@ -113,6 +113,8 @@ async function run() {
       '    boxes = [info["bbox"] for info in image_info]',
       '    edge_images = [box for box in boxes if box[0] <= 0.01 and box[2] >= page.rect.width - 0.01 and box[3] >= page.rect.height - 0.01]',
       '    assert edge_images, f"Actual footer PNG does not geometrically reach all three page edges on page {number}; image boxes={boxes}, page={page.rect}"',
+      '    edge_bleed_images = [box for box in edge_images if box[2] >= page.rect.width + 0.2 and box[3] >= page.rect.height + 0.75]',
+      '    assert edge_bleed_images, f"Footer bleed is too small to cover sub-pixel rounding on page {number}; image boxes={boxes}, page={page.rect}"',
       '    pix = page.get_pixmap(matrix=fitz.Matrix(1, 1), alpha=False)',
       '    row = pix.height - 1',
       '    def is_footer_pixel(x, y):',
