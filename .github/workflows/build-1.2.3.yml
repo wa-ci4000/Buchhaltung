@@ -93,3 +93,5 @@ jobs:
           name: Android-1.2.3-Signiervorbereitung
           path: result/
           if-no-files-found: error
+
+# Rebuild requested 2026-12-16; workflow definition otherwise unchanged.
