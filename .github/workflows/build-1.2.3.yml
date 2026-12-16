@@ -1,4 +1,4 @@
-name: WA-Ci 1.2.3
+name: WA-Ci 1.2.4 Updater
 on:
   push:
     paths: ['.github/workflows/build-1.2.3.yml', 'builds/v1.2.3/**', 'patches/**']
@@ -6,7 +6,7 @@ on:
     paths: ['.github/workflows/build-1.2.3.yml', 'builds/v1.2.3/**', 'patches/**']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -24,6 +24,13 @@ jobs:
           node --check desktop/main.js
           Select-String -Path desktop/main.js -Pattern 'prepareInvoicePrintHtml'
           Select-String -Path desktop/renderer/office.js -Pattern '@page\{size:A4;margin:0 0 1.7in 0\}'
+      - name: Updater für Desktop und Android integrieren
+        run: |
+          node patches/add-updater.cjs
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/renderer/app.js
+          npm install --package-lock-only --ignore-scripts --prefix desktop
       - name: Export invoice source for focused diagnostics
         if: always()
         run: |
@@ -69,11 +76,19 @@ jobs:
           name: Invoice-footer-regression-pdf
           path: desktop/invoice-footer-probe.pdf
           if-no-files-found: warn
-      - run: npm run dist:win -- --publish never
+      - name: Windows-Installer bauen und Release aktualisieren
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: npm run dist:win -- --publish always
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Windows-Installer für Pull-Request prüfen
+        if: github.event_name == 'pull_request'
+        run: npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
-          name: Windows-1.2.3
+          name: Windows-1.2.4
           path: desktop/dist/*Setup*.exe
           if-no-files-found: error
   android:
@@ -87,9 +102,13 @@ jobs:
       - name: Mehrseitiges Rechnungsdrucklayout anwenden und prüfen
         run: |
           node patches/fix-invoice-print.cjs
+          node patches/add-updater.cjs
           node --check desktop/renderer/office.js
           node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/renderer/app.js
           grep -n "prepareInvoicePrintHtml" desktop/main.js
+          npm install --package-lock-only --ignore-scripts --prefix desktop
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -105,8 +124,39 @@ jobs:
           cp "$tools/lib/apksigner.jar" result/
       - uses: actions/upload-artifact@v4
         with:
-          name: Android-1.2.3-Signiervorbereitung
+          name: Android-1.2.4-Signiervorbereitung
           path: result/
           if-no-files-found: error
 
-# Rebuild requested 2026-12-16; workflow definition otherwise unchanged.
+  macos:
+    runs-on: macos-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          base64 --decode builds/v1.2.3/package.b64 > package.zip
+          echo '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d  package.zip' | shasum -a 256 -c -
+          unzip -q package.zip
+      - name: Desktop- und macOS-Updater integrieren
+        run: |
+          node patches/fix-invoice-print.cjs
+          node patches/add-updater.cjs
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/renderer/app.js
+          npm install --package-lock-only --ignore-scripts --prefix desktop
+      - run: npm ci --prefix desktop
+      - name: macOS-Pakete bauen und Release ergänzen
+        run: npm run dist:mac -- --publish always
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-1.2.4
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+          if-no-files-found: error
+
+# Existing workflow extended for the 1.2.4 updater release.
