@@ -42,6 +42,7 @@ if(!ui.includes('Cross-platform updater UI'))ui=rep(ui,"$('#opendir').onclick=()
 W('desktop/renderer/app.js',ui);
 let grad=R('android/app/build.gradle').replace("versionCode 120300 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')","versionCode 120400 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')").replace("versionName '1.2.3'","versionName '1.2.4'");
 if(!grad.includes('androidx.core:core:'))grad=grad.replace('dependencies {',"dependencies {\n implementation('androidx.core:core:1.15.0') { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }");
+if(!grad.includes('configurations.configureEach'))grad=grad.replace('dependencies {',"configurations.configureEach { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }\ndependencies {");
 W('android/app/build.gradle',grad);
 let bridge=R('android/mobile/bridge.js');
 if(!bridge.includes('checkForUpdates:'))bridge=rep(bridge,' return {state,sync,profiles:async()=>(await catalog).list(),'," return {state,sync,checkForUpdates:async()=>call('checkForUpdates'),installUpdate:async a=>call('installUpdate',a.url),getAppVersion:async()=>call('getAppVersion'),profiles:async()=>(await catalog).list(),",'Android JS bridge');
