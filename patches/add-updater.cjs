@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),root=path.resolve(process.argv[2]||'.');
 const R=p=>fs.readFileSync(path.join(root,p),'utf8'),W=(p,s)=>fs.writeFileSync(path.join(root,p),s);
 function rep(s,a,b,n){const c=s.split(a).length-1;if(c!==1)throw Error(n+': expected one anchor; got '+c);return s.replace(a,b);}
-let pkg=JSON.parse(R('desktop/package.json'));pkg.version='1.2.4';pkg.dependencies=pkg.dependencies||{};pkg.dependencies['electron-updater']='6.8.12';pkg.build=pkg.build||{};pkg.build.publish=[{provider:'github',owner:'wa-ci4000',repo:'Buchhaltung',releaseType:'release'}];W('desktop/package.json',JSON.stringify(pkg,null,2)+'\n');
+let pkg=JSON.parse(R('desktop/package.json'));pkg.version='1.2.4';pkg.repository={type:'git',url:'https://github.com/wa-ci4000/Buchhaltung.git'};pkg.dependencies=pkg.dependencies||{};pkg.dependencies['electron-updater']='6.8.12';pkg.build=pkg.build||{};pkg.build.publish=[{provider:'github',owner:'wa-ci4000',repo:'Buchhaltung',releaseType:'release'}];W('desktop/package.json',JSON.stringify(pkg,null,2)+'\n');
 let m=R('desktop/main.js');
 if(!m.includes("require('electron-updater')"))m=rep(m,"const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron');","const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron');\nconst { autoUpdater } = require('electron-updater');",'import');
 const core=[
