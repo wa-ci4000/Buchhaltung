@@ -49,7 +49,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: App-source-snapshot
-          path: diagnostics/desktop/,diagnostics/android/
+          path: |
+            diagnostics/desktop/
+            diagnostics/android/
           if-no-files-found: error
       - name: Repeated footer regression test with real Chromium PDF
         run: |
