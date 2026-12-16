@@ -30,7 +30,8 @@ jobs:
           node --check desktop/main.js
           node --check desktop/preload.js
           node --check desktop/renderer/app.js
-          npm install --package-lock-only --ignore-scripts --prefix desktop
+          npm install --package-lock-only --ignore-scripts
+        working-directory: desktop
       - name: Export invoice source for focused diagnostics
         if: always()
         run: |
@@ -129,6 +130,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    needs: windows
     runs-on: macos-latest
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
