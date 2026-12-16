@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),root=path.resolve(process.argv[2]||'.');
 const R=p=>fs.readFileSync(path.join(root,p),'utf8'),W=(p,s)=>fs.writeFileSync(path.join(root,p),s);
 function rep(s,a,b,n){const c=s.split(a).length-1;if(c!==1)throw Error(n+': expected one anchor; got '+c);return s.replace(a,b);}
-let pkg=JSON.parse(R('desktop/package.json'));pkg.version='1.2.4';pkg.repository={type:'git',url:'https://github.com/wa-ci4000/Buchhaltung.git'};pkg.dependencies=pkg.dependencies||{};pkg.dependencies['electron-updater']='6.8.12';pkg.build=pkg.build||{};pkg.build.publish=[{provider:'github',owner:'wa-ci4000',repo:'Buchhaltung',releaseType:'release'}];const macUpdaterEnabled=Boolean(pkg.build.mac&&pkg.build.mac.identity&&pkg.build.mac.identity!=='-');W('desktop/package.json',JSON.stringify(pkg,null,2)+'\n');
+let pkg=JSON.parse(R('desktop/package.json'));pkg.version='1.2.4';pkg.repository={type:'git',url:'https://github.com/wa-ci4000/Buchhaltung.git'};pkg.dependencies=pkg.dependencies||{};pkg.dependencies['electron-updater']='6.8.12';pkg.build=pkg.build||{};pkg.build.publish=[{provider:'github',owner:'wa-ci4000',repo:'Buchhaltung',releaseType:'release'}];W('desktop/package.json',JSON.stringify(pkg,null,2)+'\n');
 let m=R('desktop/main.js');
 if(!m.includes("require('electron-updater')"))m=rep(m,"const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron');","const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } = require('electron');\nconst { autoUpdater } = require('electron-updater');",'import');
 const core=[
@@ -19,7 +19,7 @@ const core=[
 if(!m.includes('let updaterBusy=false;'))m=rep(m,'let win, store, profiles;','let win, store, profiles;\n'+core,'updater core');
 const anchor="const buf = d => Buffer.from(d.buffer ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : d);";
 if(!m.includes("handle('getAppVersion'"))m=rep(m,anchor,anchor+"\nhandle('getAppVersion',()=>app.getVersion());",'version IPC');
-if(!m.includes("handle('checkForUpdates'"))m=rep(m,anchor,anchor+"\nhandle('checkForUpdates',async()=>{if(!app.isPackaged)return {state:'development'};if(process.platform==='darwin'&&!'+String(macUpdaterEnabled)+')return {state:'mac-signing-required'};if(process.platform==='win32'&&process.env.PORTABLE_EXECUTABLE_DIR)return {state:'portable'};if(updaterBusy)return {state:'checking'};updaterBusy=true;try{await autoUpdater.checkForUpdates();return {state:'checking'};}catch(e){updaterBusy=false;throw e;}});",'check IPC');
+if(!m.includes("handle('checkForUpdates'"))m=rep(m,anchor,anchor+"\nhandle('checkForUpdates',async()=>{if(!app.isPackaged)return {state:'development'};if(process.platform==='darwin')return {state:'mac-signing-required'};if(process.platform==='win32'&&process.env.PORTABLE_EXECUTABLE_DIR)return {state:'portable'};if(updaterBusy)return {state:'checking'};updaterBusy=true;try{await autoUpdater.checkForUpdates();return {state:'checking'};}catch(e){updaterBusy=false;throw e;}});",'check IPC');
 W('desktop/main.js',m);
 let pre=R('desktop/preload.js');
 if(!pre.includes("'checkForUpdates'"))pre=pre.replace("'invite', 'openDataDir'];","'invite', 'openDataDir', 'checkForUpdates', 'getAppVersion'];");
