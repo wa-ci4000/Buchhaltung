@@ -168,3 +168,4 @@ jobs:
           if-no-files-found: error
 
 # Existing workflow extended for the 1.2.4 updater release.
+# Publish the updater-enabled Windows installer from the validated branch head.
