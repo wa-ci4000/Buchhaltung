@@ -30,7 +30,8 @@ jobs:
           node --check desktop/main.js
           node --check desktop/preload.js
           node --check desktop/renderer/app.js
-          npm install --package-lock-only --ignore-scripts
+      - name: Desktop-Paketlock aktualisieren
+        run: npm install --package-lock-only --ignore-scripts
         working-directory: desktop
       - name: Export invoice source for focused diagnostics
         if: always()
@@ -109,7 +110,9 @@ jobs:
           node --check desktop/preload.js
           node --check desktop/renderer/app.js
           grep -n "prepareInvoicePrintHtml" desktop/main.js
-          npm install --package-lock-only --ignore-scripts --prefix desktop
+      - name: Desktop-Paketlock aktualisieren
+        run: npm install --package-lock-only --ignore-scripts
+        working-directory: desktop
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -146,8 +149,11 @@ jobs:
           node --check desktop/main.js
           node --check desktop/preload.js
           node --check desktop/renderer/app.js
-          npm install --package-lock-only --ignore-scripts --prefix desktop
-      - run: npm ci --prefix desktop
+      - name: Desktop-Paketlock aktualisieren
+        run: npm install --package-lock-only --ignore-scripts
+        working-directory: desktop
+      - run: npm ci
+        working-directory: desktop
       - name: macOS-Pakete bauen und Release ergänzen
         run: npm run dist:mac -- --publish always
         working-directory: desktop
