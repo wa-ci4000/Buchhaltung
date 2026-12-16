@@ -38,17 +38,18 @@ jobs:
           name: Invoice-source-diagnostics
           path: diagnostics/
           if-no-files-found: warn
-      - name: Export full desktop source for updater integration
+      - name: Export desktop and Android source for updater integration
         if: always()
         run: |
-          New-Item -ItemType Directory -Force -Path diagnostics/desktop | Out-Null
+          New-Item -ItemType Directory -Force -Path diagnostics/desktop,diagnostics/android | Out-Null
           Copy-Item desktop/* diagnostics/desktop/ -Recurse -Force
-      - name: Upload desktop source snapshot
+          Copy-Item android/* diagnostics/android/ -Recurse -Force
+      - name: Upload application source snapshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Desktop-source-snapshot
-          path: diagnostics/desktop/
+          name: App-source-snapshot
+          path: diagnostics/desktop/,diagnostics/android/
           if-no-files-found: error
       - name: Repeated footer regression test with real Chromium PDF
         run: |
