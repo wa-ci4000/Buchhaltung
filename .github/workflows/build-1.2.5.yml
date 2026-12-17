@@ -61,6 +61,16 @@ jobs:
             [ "$(gh release view v1.2.5 --json isDraft -q .isDraft)" = "true" ] || { echo "v1.2.5 ist bereits veröffentlicht – abbrechen"; exit 1; }
             gh release delete v1.2.5 --yes
           fi
-          gh release create v1.2.5 desktop/dist/*.exe desktop/dist/latest.yml desktop/dist/*.blockmap \
+          # GitHub ersetzt Leerzeichen in Dateinamen durch Punkte. latest.yml verweist aber auf Namen mit Bindestrichen
+          # (so wie electron-builder sie beim Veröffentlichen vergibt) – deshalb vorher umbenennen und prüfen.
+          mkdir release-files
+          for f in desktop/dist/*.exe desktop/dist/*.blockmap desktop/dist/latest.yml; do
+            cp "$f" "release-files/$(basename "$f" | tr ' ' '-')"
+          done
+          P=$(grep '^path:' desktop/dist/latest.yml | sed 's/^path: *//' | tr -d '\r')
+          [ -f "release-files/$P" ] || { echo "latest.yml verweist auf '$P', die Datei fehlt im Release"; ls release-files; exit 1; }
+          [ -f "release-files/$P.blockmap" ] || { echo "Blockmap zu '$P' fehlt"; exit 1; }
+          ls -la release-files
+          gh release create v1.2.5 release-files/* \
             --draft --target "${{ github.sha }}" --title "WA-Ci Buchhaltung 1.2.5" \
             --notes "Fußzeile in der Vorschau von Angeboten und Rechnungen schließt rechts und unten pixelgenau mit der Seite ab."
