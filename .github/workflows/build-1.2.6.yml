@@ -35,17 +35,25 @@ jobs:
         run: |
           npm ci
           python -m pip install --disable-pip-version-check -q pypdf pymupdf
+          $failed = @()
+          function Run([string]$name, [scriptblock]$cmd) {
+            $out = (& $cmd 2>&1 | Out-String)
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) {
+              $msg = (($out -split "`r?`n" | Where-Object { $_.Trim() -and $_ -notmatch 'dbus|GPU|gpu_|Fontconfig' } | Select-Object -First 10) -join ' | ')
+              Write-Host "::error title=Test fehlgeschlagen - $name::$msg"
+              $script:failed += $name
+            }
+          }
           foreach ($d in '1','1.25','1.5','1.75','2') {
             $env:DPR = $d
-            npx electron test/preview-pixels.cjs
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Run "Pixeltest DPR $d" { npx electron test/preview-pixels.cjs }
           }
-          npx electron test/update-ui-states.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npx electron ../patches/test-invoice-footer.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node test/optional-quote.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:DPR
+          Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
+          Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }
+          Run "Angebot/Rechnung" { node test/optional-quote.cjs }
+          if ($failed.Count -gt 0) { Write-Host "Fehlgeschlagen: $($failed -join ', ')"; exit 1 }
         working-directory: desktop
       - name: Windows-Installer bauen (nicht veröffentlichen)
         run: npm run dist:win -- --publish never
