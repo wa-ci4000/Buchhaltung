@@ -30,21 +30,23 @@ app.on('window-all-closed', () => {});
         const zs = document.getElementById('paperZoom'); zs.value = ${JSON.stringify(z)}; zs.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 150));
         const vp = document.getElementById('paperViewport'); vp.scrollTo(vp.scrollWidth, vp.scrollHeight); await new Promise(r => setTimeout(r, 150));
         const rc = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
-        return { frame: rc(document.getElementById('paper')), vp: rc(vp), foot: rc(document.querySelector('.invFoot img')) }; })()`);
+        const vr = vp.getBoundingClientRect();   // sichtbarer Inhaltsbereich ohne Bildlaufleisten
+        return { frame: rc(document.getElementById('paper')), vp: rc(vp), foot: rc(document.querySelector('.invFoot img')), cr: vr.left + vp.clientLeft + vp.clientWidth, cb: vr.top + vp.clientTop + vp.clientHeight }; })()`);
       await sleep(250);
       const img = await w.webContents.capturePage(); const sz = img.getSize(DPR), bm = img.toBitmap({ scaleFactor: DPR });
       const W = sz.width, px = (x, y) => { const o = (y * W + x) * 4; return [bm[o + 2], bm[o + 1], bm[o]]; };
       const light = c => c[0] > 90 || (c[0] + c[1] + c[2]) > 330;                // Fußzeile ist dunkelblau (R < 30)
       const visR = Math.min(g.frame.r, g.vp.r), visB = Math.min(g.frame.b, g.vp.b);
       if (g.frame.r > g.vp.r + 0.5 || g.frame.b > g.vp.b + 0.5) continue;         // Ecke nicht sichtbar (gescrollt) – überspringen
+      const skipR = g.frame.r > g.cr - 1, skipB = g.frame.b > g.cb - 1;           // Kante liegt am Rand des Scrollbereichs/der Bildlaufleiste: dort entscheidet der Scrollbereich, nicht die Seite
       const xr = Math.round(visR * DPR) - 1, yb = Math.round(visB * DPR) - 1;   // letzter Pixel, den Chromium dem Rahmen zuordnet (Kanten werden gerundet)
       const visL = Math.max(g.frame.l, g.vp.l), visT = Math.max(g.foot.t, g.vp.t);
       const fy0 = Math.round((visT + (visB - visT) * 0.55) * DPR), fx0 = Math.round((visL + 30) * DPR), fx1 = Math.round((visR - 30) * DPR);
       for (let d = 0; d < 3; d++) {
-        const x = xr - d; let bad = 0; for (let y = fy0; y < yb - 2; y += 2) if (light(px(x, y))) bad++;
-        checks++; if (bad) fails.push(`${kind} ${width}px DPR ${DPR} Zoom ${z}: rechts, Pixelspalte −${d} hat ${bad} helle Pixel (${px(x, fy0 + 10).join(',')})`);
-        const y2 = yb - d; bad = 0; for (let xx = fx0; xx < fx1; xx += 3) if (light(px(xx, y2))) bad++;
-        checks++; if (bad) fails.push(`${kind} ${width}px DPR ${DPR} Zoom ${z}: unten, Pixelzeile −${d} hat ${bad} helle Pixel (${px(fx0 + 40, y2).join(',')})`);
+        const x = xr - d; let bad = 0; if (!skipR) for (let y = fy0; y < yb - 2; y += 2) if (light(px(x, y))) bad++;
+        if (!skipR) checks++; if (bad) fails.push(`${kind} ${width}px DPR ${DPR} Zoom ${z}: rechts, Pixelspalte −${d} hat ${bad} helle Pixel (${px(x, fy0 + 10).join(',')})`);
+        const y2 = yb - d; bad = 0; if (!skipB) for (let xx = fx0; xx < fx1; xx += 3) if (light(px(xx, y2))) bad++;
+        if (!skipB) checks++; if (bad) fails.push(`${kind} ${width}px DPR ${DPR} Zoom ${z}: unten, Pixelzeile −${d} hat ${bad} helle Pixel (${px(fx0 + 40, y2).join(',')})`);
       }
     }
     w.destroy();
