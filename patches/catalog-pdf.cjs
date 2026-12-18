@@ -1,0 +1,27 @@
+'use strict';
+// Leistungskatalog als PDF exportieren (WA-Ci-Stil wie Angebot/Rechnung) – Knopf im Reiter „Leistungskatalog“.
+const fs=require('fs'),path=require('path'),root=path.resolve(process.argv[2]||'.');
+const rd=f=>fs.readFileSync(path.join(root,'desktop',f),'utf8'),wr=(f,s)=>fs.writeFileSync(path.join(root,'desktop',f),s);
+const once=(s,a,label)=>{if(s.split(a).length!==2)throw Error(label+': Anker nicht eindeutig gefunden');};
+
+// --- index.html: Knopf neben „Baustein anlegen“
+{ let s=rd('renderer/index.html');
+  if(s.includes('id="catalogPdf"')){console.log('index.html: schon angewendet');}
+  else{ const a='<button id="catalogNew" class="btn p">Baustein anlegen</button>';once(s,a,'index.html');
+    wr('renderer/index.html',s.replace(a,()=>'<span class="bar" style="margin:0"><button id="catalogPdf" class="btn" type="button">Als PDF exportieren</button><button id="catalogNew" class="btn p">Baustein anlegen</button></span>'));console.log('index.html: Knopf ergänzt'); }
+}
+// --- office.js
+{ let s=rd('renderer/office.js');
+  if(s.includes('function catalogHtml(')){console.log('office.js: schon angewendet');}
+  else{
+    // 2) Katalog-Layout vor button()
+    const anchorBtn='\n  function button(text,act,id){';once(s,anchorBtn,'office.js button');
+    s=s.replace(anchorBtn,()=>"\n  /* Leistungskatalog als PDF (gleicher Seitenaufbau wie Angebot und Rechnung) */\n  function catalogHtml(items){\n    const ref=records.filter(x=>x.seller).sort((a,b)=>b.revision-a.revision)[0]||{};\n    const seller=ref.seller||'WA-Ci GbR\\nAlte Kellerbergstraße 5\\n73547 Lorch',taxId=ref.taxId||'83083/78746';\n    const ku=ref.smallBusiness!==undefined?!!ref.smallBusiness:(typeof kuInfo==='function'?kuInfo(+today().slice(0,4),today(),'',0).ku:false);\n    const field=(label,value)=>`<div><small>${label}</small><b>${escape(value)}</b></div>`;\n    const rows=items.map((item,i)=>{const l=item.line;return `<div class=\"invItem\"><span class=\"invBadge\">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class=\"invAmount\">${linePriceMarkup({...l,qty:1000})}<small>netto je Einheit</small></strong></div>`}).join('');\n    const sample=paper({kind:'quote',number:'',date:'',lines:[],seller:'',customer:'',discount:0}),headImg=/<img class=\"invHead\"[^>]*>/.exec(sample)[0],footImg=/<div class=\"invFoot\">(<img [^>]*>)/.exec(sample)[1];\n    const page=`<article class=\"invoicePage\">${headImg}<div class=\"invBody\">\n      <div class=\"invAddress\"><div><div class=\"invSender\">${escape(seller.split('\\n').join(' · '))}</div><div class=\"invRecipient\"><b>Leistungsübersicht</b><br>Web, Apps &amp; Corporate Identity</div></div>\n      <div class=\"invMeta\">${field('STAND',date(today()))}${field('LEISTUNGEN',String(items.length))}${field('PREISANGABEN','netto je Einheit')}${field('KONTAKT','kontakt@wa-ci.de')}</div></div>\n      <div class=\"invTitle\">Leistungskatalog<span aria-hidden=\"true\" class=\"invDot\"></span></div>Sehr geehrte Damen und Herren,\n      <div class=\"invIntro\">hier finden Sie eine Übersicht unserer Leistungen mit den aktuellen Preisen.</div>\n      <div class=\"invCols\"><b>POS.</b><b>LEISTUNG</b><b class=\"invAmount\">PREIS</b></div>\n      ${rows}\n      <div class=\"invPay\" style=\"margin-top:22pt\"><div style=\"padding-right:16pt\"><small>HINWEIS</small>${ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.':'Alle Preise netto zzgl. gesetzlicher Umsatzsteuer.'}<br>Preise je Einheit; den Gesamtbetrag nennt Ihr Angebot.</div>\n      <div><small>KONTAKT</small>WA-Ci GbR<br>kontakt@wa-ci.de<br>www.wa-ci.de</div></div></div>\n      <div class=\"invFoot\">${footImg}<div class=\"invTax\">${escape(taxId?'Steuernummer '+taxId:'')}<br>${ku?'Kleinunternehmer gemäß § 19 UStG':''}</div></div></article>`;\n    return '<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src \\'none\\'; img-src data:; style-src \\'unsafe-inline\\'\"><style>'+invoiceStyle+'.invAmount small{display:block;font-size:6.8pt;color:#536279;font-weight:normal;letter-spacing:.2pt;margin-top:2pt}</style></head><body>'+page+'</body></html>';\n  }\n  function catalogItems(){return records.filter(r=>r.kind==='catalogItem').sort((a,b)=>a.title.localeCompare(b.title,'de'));}\n"+anchorBtn);
+    // 3) Klick-Handler
+    const anchorNew="  el('catalogNew').onclick=()=>openCatalog();\n";once(s,anchorNew,'office.js catalogNew');
+    s=s.replace(anchorNew,()=>anchorNew+"  el('catalogPdf').onclick=async()=>{\n    const items=catalogItems(),btn=el('catalogPdf');\n    if(!items.length){alert('Der Leistungskatalog ist leer. Lege zuerst Bausteine an.');return}\n    btn.disabled=true;\n    try{await wa.officePrint({name:'WA-Ci-Leistungskatalog-'+today(),html:catalogHtml(items)})}catch(err){alert(err.message)}finally{btn.disabled=false}\n  };\n");
+    wr('renderer/office.js',s);console.log('office.js: Leistungskatalog-PDF ergänzt');
+  }
+}
+fs.mkdirSync(path.join(root,'desktop/test'),{recursive:true});
+for(const t of ['catalog-pdf.cjs','catalog-button.cjs'])fs.copyFileSync(path.join(__dirname,'test-'+t),path.join(root,'desktop/test',t));
