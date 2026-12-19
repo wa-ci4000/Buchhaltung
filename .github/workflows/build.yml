@@ -1,4 +1,4 @@
-name: Buchhaltung 1.2.2
+name: Buchhaltung 1.2.3
 on:
   push:
     paths: ['.github/workflows/build.yml']
@@ -11,8 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          base64 -d builds/v1.2.2/package.b64 > package.zip
-          echo '8419c210012096d62ea637d068466f082720975b336721544c92bc0781710f48  package.zip' | sha256sum -c -
+          base64 -d builds/v1.2.3/package.b64 > package.zip
+          echo 'f7c9bf74479595db9ee0c28f10b6b7bf438d3e1c13d476e20feff045254d90a3  package.zip' | sha256sum -c -
           unzip -q package.zip
       - uses: actions/setup-java@v4
         with:
@@ -21,7 +21,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: npm ci --omit=dev --prefix desktop && node desktop/test/optional-quote.cjs && python3 android/prepare.py && gradle -p android assembleRelease
+      - run: npm ci --omit=dev --prefix desktop && node desktop/test/service-catalog.cjs && node desktop/test/optional-quote.cjs && npm test --prefix desktop && python3 android/prepare.py && gradle -p android assembleRelease
       - name: APK signieren und prüfen
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -69,21 +69,21 @@ jobs:
           fi
           export PW
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" sign --ks "$RUNNER_TEMP/wa-ci.p12" --ks-pass env:PW --out result/WA-Ci-Buchhaltung-1.2.2.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/wa-ci.p12" --ks-pass env:PW --out result/WA-Ci-Buchhaltung-1.2.3.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
           "$bt/apksigner" verify --verbose result/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Android-1.2.2
+          name: Android-1.2.3
           path: result/
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - shell: bash
-        run: base64 -d builds/v1.2.2/package.b64 > package.zip && unzip -q package.zip
+        run: base64 -d builds/v1.2.3/package.b64 > package.zip && unzip -q package.zip
       - run: npm ci && npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
-          name: Windows-1.2.2
+          name: Windows-1.2.3
           path: desktop/dist/*.exe
