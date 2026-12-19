@@ -79,8 +79,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - shell: bash
-        run: base64 -d builds/v1.2.3/package.b64 > package.zip && unzip -q package.zip
+      - shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content -Raw 'builds/v1.2.3/package.b64'))
+          [IO.File]::WriteAllBytes('package.zip', $bytes)
+          Expand-Archive -Path package.zip -DestinationPath .
       - run: npm ci && npm run dist:win -- --publish never
         working-directory: desktop
       - uses: actions/upload-artifact@v4
