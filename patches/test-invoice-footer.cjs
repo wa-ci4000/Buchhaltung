@@ -78,6 +78,7 @@ async function run() {
       printBackground: true,
       preferCSSPageSize: true,
       displayHeaderFooter: true,
+      headerTemplate: printData.headerTemplate,
       footerTemplate: printData.footerTemplate,
       margins: { top: 0, bottom: 1.7, left: 0, right: 0 }
     });

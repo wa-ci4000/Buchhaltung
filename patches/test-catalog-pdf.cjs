@@ -31,7 +31,7 @@ app.on('window-all-closed', () => {});
     const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false, nodeIntegration: false } });
     const pd = prepareInvoicePrintHtml(html);
     await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(pd.html));
-    const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, footerTemplate: pd.footerTemplate, margins: { top: 0, bottom: 1.7, left: 0, right: 0 } });
+    const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: pd.headerTemplate, footerTemplate: pd.footerTemplate, margins: { top: 0, bottom: 1.7, left: 0, right: 0 } });
     win.destroy();
     const file = path.join(OUT, `katalog-${name}.pdf`); fs.writeFileSync(file, pdf);
     const py = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', `

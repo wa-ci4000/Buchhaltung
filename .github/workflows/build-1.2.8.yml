@@ -1,7 +1,7 @@
-name: WA-Ci 1.2.7 (Leistungskatalog als PDF)
+name: WA-Ci 1.2.8 (Kopfzeile auf jeder PDF-Seite)
 on:
   push:
-    branches: ['build/version-1.2.7']
+    branches: ['build/version-1.2.8']
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,14 +17,15 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
           if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
           Expand-Archive package.zip -DestinationPath .
-      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-PDF, Version 1.2.7)
+      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-PDF, Kopfzeile auf jeder PDF-Seite, Version 1.2.8)
         run: |
           node patches/fix-invoice-print.cjs
           node patches/add-updater.cjs
           node patches/fix-preview-footer-edge.cjs
           node patches/update-status-ui.cjs
           node patches/catalog-pdf.cjs
-          node patches/set-version.cjs . 1.2.7
+          node patches/repeat-print-header.cjs
+          node patches/set-version.cjs . 1.2.8
           node --check desktop/main.js
           node --check desktop/preload.js
           node --check desktop/renderer/app.js
@@ -53,6 +54,7 @@ jobs:
           Remove-Item Env:DPR
           Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
           Run "Leistungskatalog-PDF" { npx electron test/catalog-pdf.cjs }
+          Run "Kopfzeile auf jeder Seite" { npx electron test/repeat-header.cjs }
           Run "Katalog-Knopf" { npx electron test/catalog-button.cjs }
           Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }
           Run "Angebot/Rechnung" { node test/optional-quote.cjs }
@@ -63,20 +65,20 @@ jobs:
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
-          name: Windows-1.2.7
+          name: Windows-1.2.8
           path: |
             desktop/dist/*.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
           if-no-files-found: error
-      - name: Entwurf der Veröffentlichung v1.2.7 anlegen (unsichtbar für den Updater, bis du ihn veröffentlichst)
+      - name: Entwurf der Veröffentlichung v1.2.8 anlegen (unsichtbar für den Updater, bis du ihn veröffentlichst)
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.2.7 >/dev/null 2>&1; then
-            [ "$(gh release view v1.2.7 --json isDraft -q .isDraft)" = "true" ] || { echo "v1.2.7 ist bereits veröffentlicht – abbrechen"; exit 1; }
-            gh release delete v1.2.7 --yes
+          if gh release view v1.2.8 >/dev/null 2>&1; then
+            [ "$(gh release view v1.2.8 --json isDraft -q .isDraft)" = "true" ] || { echo "v1.2.8 ist bereits veröffentlicht – abbrechen"; exit 1; }
+            gh release delete v1.2.8 --yes
           fi
           # GitHub ersetzt Leerzeichen in Dateinamen durch Punkte. latest.yml verweist aber auf Namen mit Bindestrichen
           # (so wie electron-builder sie beim Veröffentlichen vergibt) – deshalb vorher umbenennen und prüfen.
@@ -88,6 +90,6 @@ jobs:
           [ -f "release-files/$P" ] || { echo "latest.yml verweist auf '$P', die Datei fehlt im Release"; ls release-files; exit 1; }
           [ -f "release-files/$P.blockmap" ] || { echo "Blockmap zu '$P' fehlt"; exit 1; }
           ls -la release-files
-          gh release create v1.2.7 release-files/* \
-            --draft --target "${{ github.sha }}" --title "WA-Ci Buchhaltung 1.2.7" \
-            --notes "Neu: Der Leistungskatalog lässt sich im Reiter Leistungskatalog über Als PDF exportieren im WA-Ci-Stil (wie Angebote und Rechnungen) ausgeben. Enthält außerdem die Fußzeilen-Korrektur bei jeder Bildschirmskalierung und die neue Update-Anzeige aus 1.2.6."
+          gh release create v1.2.8 release-files/* \
+            --draft --target "${{ github.sha }}" --title "WA-Ci Buchhaltung 1.2.8" \
+            --notes "PDF von Angeboten, Rechnungen und Leistungskatalog: Das Logo-Kopfbild steht jetzt auf jeder Seite, ab Seite 2 hat die erste Leistung genug Abstand zum oberen Rand. Enthält außerdem den Leistungskatalog-PDF-Export aus 1.2.7."
