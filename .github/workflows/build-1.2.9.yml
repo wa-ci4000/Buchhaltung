@@ -1,4 +1,5 @@
 name: WA-Ci 1.2.9
+# Rebuild after guarding drag-and-drop event registration in non-DOM test harnesses.
 on:
   push:
     branches: ['build/version-1.2.9']
