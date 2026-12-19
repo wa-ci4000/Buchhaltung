@@ -39,7 +39,7 @@ const insert=[
 "    catch(error){alert('Die Reihenfolge konnte nicht vollständig gespeichert werden: '+error.message);render()}",
 "  }",
 "  async function moveCatalog(id,delta){const items=catalogItems(),from=items.findIndex(item=>item.id===id),to=from+delta;if(from<0||to<0||to>=items.length)return;const [item]=items.splice(from,1);items.splice(to,0,item);await persistCatalogOrder(items)}",
-"  function attachCatalogInteractions(){const list=el('catalogList');",
+"  function attachCatalogInteractions(){const list=el('catalogList');if(!list||typeof list.addEventListener!=='function')return;",
 "    list.addEventListener('click',async event=>{const button=event.target.closest('[data-catalog-move]');if(!button)return;const item=catalogItems().find(candidate=>candidate.id===button.dataset.id);if(!item)return;button.disabled=true;await moveCatalog(item.id,button.dataset.catalogMove==='up'?-1:1)});",
 "    list.addEventListener('dragstart',event=>{const row=event.target.closest('[data-catalog-row]');if(!row)return;draggedCatalogId=row.dataset.catalogRow;if(event.dataTransfer){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',draggedCatalogId)}row.classList.add('is-dragging')});",
 "    list.addEventListener('dragover',event=>{const row=event.target.closest('[data-catalog-row]');if(!row||!draggedCatalogId)return;event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';list.querySelectorAll('.drop-target').forEach(node=>node.classList.remove('drop-target'));if(row.dataset.catalogRow!==draggedCatalogId)row.classList.add('drop-target')});",
