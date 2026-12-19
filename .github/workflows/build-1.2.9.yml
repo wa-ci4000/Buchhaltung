@@ -17,7 +17,7 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
           if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
           Expand-Archive package.zip -DestinationPath .
-      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-PDF, Kopfzeile auf jeder PDF-Seite, Version 1.2.9)
+      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-Sortierung und zwei PDF-Varianten, Kopfzeile auf jeder PDF-Seite, Version 1.2.9)
         run: |
           node patches/fix-invoice-print.cjs
           node patches/add-updater.cjs
@@ -25,6 +25,7 @@ jobs:
           node patches/update-status-ui.cjs
           node patches/catalog-pdf.cjs
           node patches/repeat-print-header.cjs
+          node patches/catalog-enhancements-after-pdf.cjs .
           node patches/set-version.cjs . 1.2.9
           node --check desktop/main.js
           node --check desktop/preload.js
