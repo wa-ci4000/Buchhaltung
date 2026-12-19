@@ -54,9 +54,9 @@ jobs:
           }
           Remove-Item Env:DPR
           Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
-          Run "Leistungskatalog-PDF" { npx electron test/catalog-pdf.cjs }
+          Run "Leistungskatalog-PDF" { node test/catalog-pdf.cjs }
           Run "Kopfzeile auf jeder Seite" { npx electron test/repeat-header.cjs }
-          Run "Katalog-Knopf" { npx electron test/catalog-button.cjs }
+          Run "Katalog-Sortierung" { node test/catalog-button.cjs }
           Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }
           Run "Angebot/Rechnung" { node test/optional-quote.cjs }
           if ($failed.Count -gt 0) { Write-Host "Fehlgeschlagen: $($failed -join ', ')"; exit 1 }
