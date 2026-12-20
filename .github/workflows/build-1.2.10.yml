@@ -1,0 +1,99 @@
+name: WA-Ci 1.2.10
+# Rebuild after guarding drag-and-drop event registration in non-DOM test harnesses.
+on:
+  push:
+    branches: ['build/version-1.2.10']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifiziertes Baupaket (1.2.3) entpacken
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content 'builds/v1.2.3/package.b64' -Raw))
+          [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
+          if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
+          Expand-Archive package.zip -DestinationPath .
+      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-Sortierung und zwei PDF-Varianten samt Kurzfassungs-Korrektur, Kopfzeile auf jeder PDF-Seite, Version 1.2.10)
+        run: |
+          node patches/fix-invoice-print.cjs
+          node patches/add-updater.cjs
+          node patches/fix-preview-footer-edge.cjs
+          node patches/update-status-ui.cjs
+          node patches/catalog-pdf.cjs
+          node patches/repeat-print-header.cjs
+          node patches/catalog-enhancements-after-pdf.cjs .
+          node patches/catalog-short-fixes.cjs .
+          node patches/set-version.cjs . 1.2.10
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/renderer/app.js
+          node --check desktop/renderer/office.js
+      - name: Desktop-Paketlock aktualisieren
+        run: npm install --package-lock-only --ignore-scripts
+        working-directory: desktop
+      - name: Tests (Fußzeile pixelgenau bei 100-200 % Skalierung, echtes PDF, Update-Anzeige, Angebot/Rechnung)
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check -q pypdf pymupdf
+          $failed = @()
+          function Run([string]$name, [scriptblock]$cmd) {
+            $out = (& $cmd 2>&1 | Out-String)
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) {
+              $msg = (($out -split "`r?`n" | Where-Object { $_.Trim() -and $_ -notmatch 'dbus|GPU|gpu_|Fontconfig' } | Select-Object -First 10) -join ' | ')
+              Write-Host "::error title=Test fehlgeschlagen - $name::$msg"
+              $script:failed += $name
+            }
+          }
+          foreach ($d in '1','1.25','1.5','1.75','2') {
+            $env:DPR = $d
+            Run "Pixeltest DPR $d" { npx electron test/preview-pixels.cjs }
+          }
+          Remove-Item Env:DPR
+          Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
+          Run "Leistungskatalog-PDF (echtes PDF)" { npx electron test/catalog-pdf.cjs }
+          Run "Katalog-Verhalten (Sortierung, Kurz- und Ausführlich-PDF)" { npx electron test/catalog-behavior.cjs }
+          Run "Kopfzeile auf jeder Seite" { npx electron test/repeat-header.cjs }
+          Run "Katalog-Sortierung" { node test/catalog-button.cjs }
+          Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }
+          Run "Angebot/Rechnung" { node test/optional-quote.cjs }
+          if ($failed.Count -gt 0) { Write-Host "Fehlgeschlagen: $($failed -join ', ')"; exit 1 }
+        working-directory: desktop
+      - name: Windows-Installer bauen (nicht veröffentlichen)
+        run: npm run dist:win -- --publish never
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-1.2.10
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
+            desktop/dist/*.blockmap
+          if-no-files-found: error
+      - name: Entwurf der Veröffentlichung v1.2.10 anlegen (unsichtbar für den Updater, bis du ihn veröffentlichst)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.2.10 >/dev/null 2>&1; then
+            [ "$(gh release view v1.2.10 --json isDraft -q .isDraft)" = "true" ] || { echo "v1.2.10 ist bereits veröffentlicht – abbrechen"; exit 1; }
+            gh release delete v1.2.10 --yes
+          fi
+          # GitHub ersetzt Leerzeichen in Dateinamen durch Punkte. latest.yml verweist aber auf Namen mit Bindestrichen
+          # (so wie electron-builder sie beim Veröffentlichen vergibt) – deshalb vorher umbenennen und prüfen.
+          mkdir release-files
+          for f in desktop/dist/*.exe desktop/dist/*.blockmap desktop/dist/latest.yml; do
+            cp "$f" "release-files/$(basename "$f" | tr ' ' '-')"
+          done
+          P=$(grep '^path:' desktop/dist/latest.yml | sed 's/^path: *//' | tr -d '\r')
+          [ -f "release-files/$P" ] || { echo "latest.yml verweist auf '$P', die Datei fehlt im Release"; ls release-files; exit 1; }
+          [ -f "release-files/$P.blockmap" ] || { echo "Blockmap zu '$P' fehlt"; exit 1; }
+          ls -la release-files
+          gh release create v1.2.10 release-files/* \
+            --draft --target "${{ github.sha }}" --title "WA-Ci Buchhaltung 1.2.10" \
+            --notes "Versionsupdate auf 1.2.10 auf Basis des veröffentlichten Stands 1.2.8."
