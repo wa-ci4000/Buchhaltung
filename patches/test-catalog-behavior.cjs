@@ -44,7 +44,7 @@ let watchdog;
       document.getElementById = () => dummy;
       window.wa = dummy;
       window.ResizeObserver = class { observe(){} unobserve(){} disconnect(){} };
-      const office = new Function(${JSON.stringify(source)} + '\\nreturn office;')();
+      const office = new Function(${JSON.stringify(source)} + '\nreturn office;')();
       office.load(${JSON.stringify(records)});
       const items = office.catalogItems();
       return {
