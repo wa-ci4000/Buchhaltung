@@ -20,6 +20,8 @@ jobs:
           Expand-Archive package.zip -DestinationPath .
       - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-Sortierung und zwei PDF-Varianten samt Kurzfassungs-Korrektur, Kopfzeile auf jeder PDF-Seite, Version 1.2.10)
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           node patches/fix-invoice-print.cjs
           node patches/add-updater.cjs
           node patches/fix-preview-footer-edge.cjs
