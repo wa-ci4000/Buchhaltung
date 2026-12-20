@@ -1,5 +1,5 @@
 name: WA-Ci 1.2.10
-# Rebuild after guarding drag-and-drop event registration in non-DOM test harnesses.
+# Version 1.2.10: short catalog PDF keeps item prices visible.
 on:
   push:
     branches: ['build/version-1.2.10']
