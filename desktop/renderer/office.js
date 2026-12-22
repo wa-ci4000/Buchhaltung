@@ -111,7 +111,13 @@ const office=(()=>{
     const seller=ref.seller||'WA-Ci GbR\nAlte Kellerbergstraße 5\n73547 Lorch',taxId=ref.taxId||'83083/78746';
     const ku=ref.smallBusiness!==undefined?!!ref.smallBusiness:(typeof kuInfo==='function'?kuInfo(+today().slice(0,4),today(),'',0).ku:false);
     const field=(label,value)=>`<div><small>${label}</small><b>${escape(value)}</b></div>`;
-    const rows=items.map((item,i)=>{const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}<small>netto je Einheit</small></strong></div>`}).join('');
+    const rows=items.map((item,i)=>{
+      if(item.kind==='service'){
+        const detail=short?'':'<em>'+escape(item.description||'')+'</em>';
+        return '<div class="invItem'+(short?' catShort':'')+'"><span class="invBadge">'+(i+1)+'</span><div><strong>'+
+          escape(item.title)+'</strong>'+detail+'</div><strong class="invAmount">Auf Anfrage</strong></div>';
+      }
+      const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}<small>netto je Einheit</small></strong></div>`}).join('');
     const sample=paper({kind:'quote',number:'',date:'',lines:[],seller:'',customer:'',discount:0}),headImg=/<img class="invHead"[^>]*>/.exec(sample)[0],footImg=/<div class="invFoot">(<img [^>]*>)/.exec(sample)[1];
     const page=`<article class="invoicePage">${headImg}<div class="invBody">
       <div class="invAddress"><div><div class="invSender">${escape(seller.split('\n').join(' · '))}</div><div class="invRecipient"><b>Leistungsübersicht${short?' (Kurzfassung)':''}</b><br>Web, Apps &amp; Corporate Identity</div></div>
@@ -283,7 +289,7 @@ const office=(()=>{
       money(item.line.cents)+' netto je Einheit</p></div><div class="catalog-actions"><button type="button" class="btn" data-catalog-move="up" data-id="'+escape(item.id)+'" '+(index===0?'disabled':'')+'>↑</button><button type="button" class="btn" data-catalog-move="down" data-id="'+escape(item.id)+'" '+(index===items.length-1?'disabled':'')+'>↓</button>'+button('Bearbeiten','editCatalog',item.id)+button('Löschen','deletePreset',item.id)+'</div></article>').join('')||'<p>Der Leistungskatalog ist leer.</p>';
     const legacy=serviceCatalog.sortCatalogItems(records.filter(item=>item.kind==='service'));
     if(legacy.length)el('catalogList').insertAdjacentHTML('beforeend',
-      '<h3>Leistungen ohne Preis</h3><p>Erst nach Preisangabe im neuen PDF enthalten.</p>'+
+      '<h3>Leistungen ohne Preis</h3><p>Im PDF mit „Auf Anfrage“ gekennzeichnet.</p>'+
       legacy.map(item=>'<article class="office-row"><div><strong>'+escape(item.title)+'</strong><p>'+
         escape(item.description)+'</p></div>'+button('Preis ergänzen','convertService',item.id)+
         button('Löschen','deletePreset',item.id)+'</article>').join(''));
@@ -301,7 +307,7 @@ const office=(()=>{
     el('catalogEditor').showModal();
   }
   async function exportCatalogPdf(detailed){
-    const items=catalogItems();if(!items.length){alert('Der Leistungskatalog ist leer. Lege zuerst Bausteine an.');return}
+    const items=[...catalogItems(),...serviceCatalog.sortCatalogItems(records.filter(item=>item.kind==='service'))];if(!items.length){alert('Der Leistungskatalog ist leer. Lege zuerst Bausteine an.');return}
     const html=catalogHtml(items,detailed?'full':'short');
     const btn=el(detailed?'catalogPdfDetailed':'catalogPdfShort');btn.disabled=true;
     try{await wa.officePrint({name:'WA-Ci-Leistungskatalog-'+(detailed?'ausfuehrlich':'kurz')+'-'+today(),html})}catch(err){alert(err.message)}finally{btn.disabled=false}

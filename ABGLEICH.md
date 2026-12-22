@@ -8,4 +8,4 @@ Mit Node 22 im Verzeichnis `desktop` zuerst `npm ci` und dann `npm test` ausfüh
 
 ## Bestehende Daten
 
-Vor einem Wechsel den gesamten Datenordner bei geschlossener App sichern. Alle Geräte gemeinsam aktualisieren. Leistungen aus dem alten Katalog bleiben unter „Leistungen ohne Preis“ sichtbar. Erst „Preis ergänzen“ und Speichern übernimmt eine Leistung mit gleicher ID in den neuen Katalog. Ältere Clients kennen diesen Eintragstyp nicht. Bereits erzeugte Serienbuchungen werden nicht rückwirkend geändert.
+Vor einem Wechsel den gesamten Datenordner bei geschlossener App sichern. Alle Geräte gemeinsam aktualisieren. Leistungen aus dem alten Katalog bleiben unter „Leistungen ohne Preis“ sichtbar und erscheinen im PDF als „Auf Anfrage“. Erst „Preis ergänzen“ und Speichern übernimmt eine Leistung mit gleicher ID in den neuen Katalog. Ältere Clients kennen diesen Eintragstyp nicht. Bereits erzeugte Serienbuchungen werden nicht rückwirkend geändert.
