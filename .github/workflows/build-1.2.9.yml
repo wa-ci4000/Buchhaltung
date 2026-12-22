@@ -18,7 +18,7 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $PWD 'package.zip'), $bytes)
           if ((Get-FileHash package.zip).Hash -ne '25d9052fdf4ef251c7475c2c07a07eff4aa7aa0e2d81a34d7a34993818e3be8d') { throw 'Checksum mismatch' }
           Expand-Archive package.zip -DestinationPath .
-      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-Sortierung und zwei PDF-Varianten, Kopfzeile auf jeder PDF-Seite, Version 1.2.9)
+      - name: Patches anwenden (Rechnungsdruck, Updater, Fußzeile, Update-Anzeige, Leistungskatalog-Sortierung und zwei PDF-Varianten samt Kurzfassungs-Korrektur, Kopfzeile auf jeder PDF-Seite, Version 1.2.9)
         run: |
           node patches/fix-invoice-print.cjs
           node patches/add-updater.cjs
@@ -27,6 +27,7 @@ jobs:
           node patches/catalog-pdf.cjs
           node patches/repeat-print-header.cjs
           node patches/catalog-enhancements-after-pdf.cjs .
+          node patches/catalog-short-fixes.cjs .
           node patches/set-version.cjs . 1.2.9
           node --check desktop/main.js
           node --check desktop/preload.js
@@ -55,7 +56,8 @@ jobs:
           }
           Remove-Item Env:DPR
           Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
-          Run "Leistungskatalog-PDF" { node test/catalog-pdf.cjs }
+          Run "Leistungskatalog-PDF (echtes PDF)" { npx electron test/catalog-pdf.cjs }
+          Run "Katalog-Verhalten (Sortierung, Kurz- und Ausführlich-PDF)" { npx electron test/catalog-behavior.cjs }
           Run "Kopfzeile auf jeder Seite" { npx electron test/repeat-header.cjs }
           Run "Katalog-Sortierung" { node test/catalog-button.cjs }
           Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }

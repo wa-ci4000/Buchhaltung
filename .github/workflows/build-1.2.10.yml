@@ -60,6 +60,7 @@ jobs:
           Run "Update-Anzeige" { npx electron test/update-ui-states.cjs }
           Run "Leistungskatalog-PDF (echtes PDF)" { npx electron test/catalog-pdf.cjs }
           Run "Katalog-Verhalten (Sortierung, Kurz- und Ausführlich-PDF)" { npx electron test/catalog-behavior.cjs }
+          Run "Kurz-PDF: Preise und Sortierung" { npx electron test/catalog-short-pdf.cjs }
           Run "Kopfzeile auf jeder Seite" { npx electron test/repeat-header.cjs }
           Run "Katalog-Sortierung" { node test/catalog-button.cjs }
           Run "Fusszeile im echten PDF" { npx electron ../patches/test-invoice-footer.cjs }
@@ -98,4 +99,4 @@ jobs:
           ls -la release-files
           gh release create v1.2.10 release-files/* \
             --draft --target "${{ github.sha }}" --title "WA-Ci Buchhaltung 1.2.10" \
-            --notes "Versionsupdate auf 1.2.10 auf Basis des veröffentlichten Stands 1.2.8."
+            --notes "Der kurze Leistungskatalog (PDF) zeigt jetzt die Preise je Leistung – mit Rabatt (durchgestrichener und reduzierter Preis) und Intervall (netto je Monat/Jahr). Enthält alles aus 1.2.9: freie Reihenfolge der Bausteine, kurzer und ausführlicher Katalog, Kopfbild auf jeder PDF-Seite."
