@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<script src="theme.js"></script><link rel="icon" href="app-icon.svg">
+<title>WA-Ci Unternehmensverwaltung</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="mast"><div class="identity"><button id="menuToggle" class="btn" hidden aria-label="Navigation öffnen" aria-controls="sideMenu">☰</button><img src="app-icon.svg" alt="" width="36" height="36"><strong>WA-Ci</strong><span>Unternehmensverwaltung</span></div>
+<label class="appearance" aria-label="Darstellung"><span aria-hidden="true">◐</span><select id="appearance"><option value="system">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label></header>
+<div id="lock"></div><dialog id="vaultDialog"><h2>Tresore auf diesem Gerät</h2><label>Tresor<select id="vaultChoices"></select></label><button class="btn" id="vaultSelect">Tresor öffnen</button><label>Name für neuen Tresor<input maxlength="60" id="vaultName"></label><button class="btn" id="vaultCreate">Tresor hinzufügen</button><button class="btn" id="vaultJoin">Einladung für neuen Tresor annehmen</button><details><summary>Werkseinstellungen</summary><p>Alle Tresore, Anhänge und Einstellungen auf diesem Gerät werden gelöscht. Synchronisierte Kopien auf dem Server bleiben erhalten. Zur Bestätigung ZURÜCKSETZEN eingeben.</p><input aria-label="Bestätigung" id="resetWord"><button class="btn" id="vaultReset">Alle lokalen Daten löschen</button></details><p role="alert" id="vaultError"></p><button class="btn" data-close>Schließen</button></dialog>
+<div id="app" hidden>
+ <div class="top"><div class="row">
+  <div class="head"><h1 id="ttl"></h1>
+   <div class="bar" style="margin:0"><div><select id="jahr" aria-label="Jahr"></select></div><button class="btn p" id="syncb">⟳ Synchronisieren</button><button class="btn" id="sperr">Sperren</button></div></div>
+  <div class="big"><div><span id="lU"></span><b id="hU" class="ein"></b></div><div><span id="lA"></span><b id="hA" class="aus"></b></div><div><span id="lG"></span><b id="hG"></b></div></div>
+ </div></div>
+ <main>
+ <dialog id="sideMenu" aria-label="Navigation"><button id="menuClose" class="btn">Schließen</button><nav id="nav"><button data-t="buch" class="on">Buchhaltung</button><button data-t="tasks">To-Do-Liste</button><button data-t="ideas">Ideensammlung</button><button data-t="quotes">Angebote</button><button data-t="invoices">Rechnungen</button><button data-t="catalog">Leistungskatalog</button><button data-t="compare">Dokumente vergleichen</button><button data-t="clients">Kunden</button><button data-t="projects">Projektakten</button><button data-t="monitor">Wiedervorlage</button><button data-t="aus">Auswertung</button><button data-t="dat">DATEV-Export</button><button data-t="set">Einstellungen</button></nav></dialog>
+
+ <section id="buch" class="on">
+  <div class="bar"><button class="btn p" id="neu">+ Neue Buchung</button><button class="btn" id="excelImport">Excel importieren</button><button class="btn" id="fort">Wiederkehrende fortschreiben</button>
+   <div><label for="q">Suche</label><input id="q" placeholder="Posten, Beleg …"></div>
+   <div><label for="ft">Art</label><select id="ft"><option value="">Alle</option><option value="E">Eingang</option><option value="A">Ausgang</option></select></div></div>
+  <div class="scroll"><table><thead><tr><th>Datum</th><th>Posten</th><th>Konto</th><th class="r">Eingang</th><th class="r">Ausgang</th><th>Wiederkehrend</th><th>Nachweis / Anhänge</th><th></th></tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table></div>
+ </section>
+
+<section id="tasks"><div class="office-head"><h2>To-Do-Liste</h2><button id="taskNew" class="btn p">Aufgabe anlegen</button></div>
+<label class="office-filter">Anzeigen<select id="taskFilter"><option value="open">Offen</option><option value="mine">Meine offenen Aufgaben</option><option value="done">Erledigt</option><option value="all">Alle</option></select></label><div id="taskList"></div></section>
+<section id="ideas"><h2>Ideensammlung</h2><form id="ideaForm"><label>Idee<input name="title" required maxlength="200"></label><label>Cluster<input name="cluster" list="clusterOptions" maxlength="100"></label><datalist id="clusterOptions"></datalist><label>Notizen<textarea name="notes"></textarea></label><button class="btn p">Idee speichern</button><button class="btn" type="reset">Eingabe leeren</button></form><div id="ideaList"></div></section>
+<section id="quotes"><div class="office-head"><h2>Angebote</h2><button id="quoteNew" class="btn p">Angebot erstellen</button></div><div id="quoteList"></div></section>
+<section id="invoices"><div class="office-head"><h2>Rechnungen</h2><button id="invoiceNew" class="btn p">Rechnung erstellen</button></div><div id="invoiceList"></div><h3>Rechnungsvorlagen</h3><div id="templateList"></div></section>
+<section id="catalog"><div class="office-head"><h2>Leistungskatalog</h2><span class="bar" style="margin:0"><button id="catalogPdfShort" class="btn" type="button">Kurz-PDF</button><button id="catalogPdfDetailed" class="btn" type="button">Ausführliches PDF</button><button id="catalogNew" class="btn p">Baustein anlegen</button></span></div><p class="note">Bausteine per Drag &amp; Drop oder mit den Pfeilen sortieren. Die Reihenfolge wird gespeichert.</p><div id="catalogList"></div></section>
+<section id="compare"><h2>Dokumente vergleichen</h2><div class="bar"><label>Dokument<select id="comparePicker"></select></label><button id="compareAdd" class="btn">Tab hinzufügen</button></div><p id="compareEmpty">Wähle ein Dokument, um es als Vergleichstab zu öffnen.</p><div id="comparePanels" class="comparePanels"></div></section>
+ <section id="clients"><h2>Kunden</h2><button id="newClient" class="btn p">Kunde anlegen</button><div id="clientsList"></div></section>
+<section id="projects"><h2>Projektakten</h2><button id="newProject" class="btn p">Projekt anlegen</button><div id="projectsList"></div></section>
+<section id="monitor"><h2>Offene Posten</h2><div id="openList"></div><h2>Angebote nachfassen</h2><div id="followList"></div></section>
+<section id="aus">
+  <div class="kpis" id="kpis"></div>
+  <h2>Monatsübersicht (netto)</h2>
+  <div class="scroll"><table style="min-width:560px"><thead><tr><th>Monat</th><th class="r">Umsatz</th><th class="r">Ausgaben</th><th class="r">Gewinn</th><th style="width:30%"></th></tr></thead><tbody id="mon"></tbody></table></div>
+  <h2>Nach Konten</h2>
+  <div class="scroll"><table style="min-width:480px"><thead><tr><th>Konto</th><th>Bezeichnung</th><th>Art</th><th class="r">Summe netto</th></tr></thead><tbody id="kto"></tbody></table></div>
+  <p class="note" id="ustn"></p>
+ </section>
+
+ <section id="dat"><div class="card">
+  <p class="note" style="margin-top:0">Erzeugt einen DATEV-Buchungsstapel (EXTF, Version 700, Buchungsstapel v12, Windows-1252). Die Datei wird lokal aus den entschlüsselten Daten erstellt.</p>
+  <div class="bar"><div><label for="von">Von</label><input type="date" id="von"></div><div><label for="bis">Bis</label><input type="date" id="bis"></div><button class="btn" id="prev">Vorschau</button><button class="btn p" id="dlx">DATEV-Datei herunterladen</button></div>
+  <div id="dinfo" class="note"></div><pre id="dpre" hidden></pre></div></section>
+
+ <section id="set"><button class="btn" id="vaultManage">Tresor wechseln / Werkseinstellungen</button><div class="card" style="margin-bottom:12px"><h2>Programmaktualisierung</h2><p class="note">Prüft die neueste freigegebene Version. Updates werden heruntergeladen; vor der Installation fragt die App nach. Deine Tresordaten bleiben erhalten.</p><div class="bar"><button class="btn p" type="button" id="updateCheck">Auf Updates prüfen</button><span id="updateVersion" class="note">Installierte Version wird geprüft …</span></div><p class="note" id="updateLatest">Neueste verfügbare Version: noch nicht geprüft</p><div id="updateBusy" class="updBusy" hidden aria-hidden="true"><span class="updSpin"></span><div class="updTrack"><div class="updBar" id="updateBar"></div></div></div><p id="updateStatus" class="note" role="status" aria-live="polite">Noch keine Updateprüfung durchgeführt.</p></div>
+  <div class="card"><h2 style="margin-top:0">Stammdaten</h2><div class="grid">
+   <div><label>Firma / Mandant</label><input data-k="firma"></div>
+   <div><label>Kontenrahmen</label><select data-k="skr"><option value="03">SKR03</option><option value="04">SKR04</option></select></div>
+   <div><label>Bankkonto (Gegenkonto)</label><input data-k="bank" inputmode="numeric"></div>
+   <div><label>Sachkontenlänge</label><select data-k="len"><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+   <div><label>DATEV-Beraternummer</label><input data-k="berater" inputmode="numeric"></div>
+   <div><label>DATEV-Mandantennummer</label><input data-k="mandant" inputmode="numeric"></div></div>
+   <div class="grid" style="margin-top:10px"><div><label>Umsatzsteuer-Status</label><select data-k="klein"><option value="auto">Automatisch (Kleinunternehmer, solange die Grenzen eingehalten sind)</option><option value="ja">Immer Kleinunternehmer</option><option value="nein">Regelbesteuerung (Verzicht)</option></select></div>
+   <div><label>Beginn der Tätigkeit (Jahr, falls neu gegründet)</label><input data-k="beginn" inputmode="numeric" placeholder="z. B. 2026"></div></div>
+   <p><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" data-k="bu" style="width:auto"> BU-Schlüssel (2/3/8/9) exportieren – nur bei Konten ohne Automatik</label></p></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Synchronisation mit zweitem Benutzer</h2>
+   <p class="note" style="margin-top:0">Beide Benutzer arbeiten offline. Zum Abgleich nutzt ihr einen gemeinsamen Ordner (USB-Stick, Netzlaufwerk oder Cloud-Ordner wie OneDrive). Alle Dateien darin sind verschlüsselt. Mit „Synchronisieren“ holst du die Eingaben des anderen und stellst deine bereit.</p>
+   <details id="sftpOpts"><summary>SFTP-Server einrichten</summary>
+   <p class="note">Auf beiden Geräten denselben SFTP-Benutzer und privaten Zielordner außerhalb des Webverzeichnisses wählen. Voraussetzung: OpenSSH-Client, gewählte Anmeldeart und geprüfter Servereintrag in known_hosts.</p>
+   <label>Anmeldung<select id="sfAuth"><option value="key">SSH-Schlüssel</option><option value="password">SFTP-Passwort</option></select></label>
+   <label>Server oder SSH-Alias<input id="sfHost"></label><label>Port<input id="sfPort" type="number" value="22"></label>
+   <label>SSH-Benutzer<input id="sfUser"></label><label>Vorhandener Serverordner<input id="sfFolder" value="."></label>
+   <div class="bar"><button class="btn" id="sfSave">SFTP verwenden</button><button class="btn" id="sfForget" hidden>Gespeichertes Passwort löschen</button><button class="btn" id="sfOff">Ordnerabgleich verwenden</button></div></details>
+   <p>Abgleichziel: <b id="syncdir"></b></p><p>Letzter Abgleich: <b id="lastsync"></b></p>
+   <div class="bar"><button class="btn" id="chdir">Sync-Ordner wählen …</button><button class="btn p" id="syncb2">⟳ Jetzt synchronisieren</button></div>
+   <p id="syncres" class="note"></p>
+   <h2>Zweiten Benutzer einladen</h2>
+   <p class="note" style="margin-top:0">Speichere eine Einladungsdatei und gib sie deinem Partner. Das Einladungspasswort teilst du ihm auf einem anderen Weg mit. Er wählt in seiner App „Einladung importieren“.</p>
+   <div class="bar"><div><label for="invpw">Einladungspasswort (mind. 8 Zeichen)</label><input id="invpw" type="password"></div><button class="btn" id="invb">Einladungsdatei speichern …</button></div></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Sicherheit und Daten</h2><div id="stat"></div>
+   <div class="bar" style="margin-top:10px"><button class="btn" id="bc">Buchungen als CSV (Excel)</button><button class="btn" id="opendir">Datenordner öffnen (Backup)</button></div></div>
+ </section>
+ </main>
+</div>
+
+<dialog id="dlg">
+ <h2 style="margin-top:0" id="dt">Neue Buchung</h2><input type="hidden" id="d_id">
+ <div class="grid">
+  <div><label>Datum</label><input type="date" id="d_datum"></div>
+  <div><label>Art</label><select id="d_typ"><option value="E">Eingang (Einnahme)</option><option value="A">Ausgang (Ausgabe)</option></select></div>
+  <div><label>Betrag brutto (€)</label><input type="text" inputmode="decimal" placeholder="0,00" id="d_betrag"></div>
+  <div><label>Umsatzsteuer</label><select id="d_ust"><option value="0">0 %</option><option value="7">7 %</option><option value="19">19 %</option></select></div>
+  <div><label>Beleg-Nr.</label><input id="d_beleg"></div></div>
+ <div class="note" id="d_hint" style="margin-top:6px"></div>
+ <div style="margin-top:10px"><label>Posten / Buchungstext</label><input id="d_posten" maxlength="60"></div>
+ <div class="grid" style="margin-top:10px">
+  <div><label>Wiederkehrend?</label><select id="d_wdh"><option value="">Nein</option><option value="monatlich">monatlich</option><option value="jährlich">jährlich</option></select></div>
+  <div><label>Zahlungsnachweis (Text)</label><input id="d_nachweis"></div></div>
+ <div style="margin-top:10px"><label>Rechnung / Nachweis anhängen (mehrere möglich, max. 25 MB je Datei, wird verschlüsselt gespeichert)</label><input type="file" id="d_files" multiple><div class="note" id="receiptStatus" role="status"></div></div>
+ <div id="d_old"></div>
+ <div class="err" id="d_err"></div>
+ <div class="bar" style="justify-content:flex-end;margin:8px 0 0"><button class="btn" id="d_c">Abbrechen</button><button class="btn p" id="d_s">Speichern</button></div>
+</dialog>
+<dialog id="sfPrompt"><form method="dialog"><h2>SFTP-Anmeldung</h2>
+ <p id="sfTarget"></p><label>SFTP-Passwort<input type="password" id="sfPassword" autocomplete="off" autofocus required></label>
+ <label class="remember"><input type="checkbox" id="sfRemember"> Passwort auf diesem Gerät speichern</label>
+ <div class="bar"><button class="btn p" value="ok">Synchronisieren</button><button class="btn" value="cancel" formnovalidate>Abbrechen</button></div>
+</form></dialog>
+<dialog id="masterEditor"><form><h2 id="masterTitle"></h2><label>Name<input required name="title"></label>
+<div id="clientFields"><label>Anschrift<textarea name="address"></textarea></label><label>Ansprechpartner / Kontakt<input name="contact"></label></div>
+<div id="projectFields"><label>Kunde<select name="customerId"></select></label><fieldset><legend>Zugeordnete Vorgänge und Buchungen</legend><div id="linkChoices"></div></fieldset></div>
+<p class="err"></p><button class="btn p">Speichern</button><button type="button" class="btn" data-close>Abbrechen</button></form></dialog>
+<dialog id="taskEditor"><form><h2>Aufgabe</h2><label>Projekt<select name="projectId"></select></label>
+<label>Aufgabe<input name="title" required maxlength="160"></label>
+<div class="grid"><label>Verantwortlich<input name="owner" maxlength="100"></label><label>Fällig am<input type="date" name="due"></label></div>
+<label>Notizen<textarea name="notes" maxlength="4000"></textarea></label>
+<div class="bar"><button class="btn p">Speichern</button><button type="button" class="btn" data-close>Abbrechen</button></div><p class="err" role="alert"></p></form></dialog>
+<dialog id="catalogEditor"><form><h2>Baustein im Leistungskatalog</h2><div id="catalogPosition"></div><div class="bar"><button class="btn p">Speichern</button><button class="btn" type="button" data-close>Abbrechen</button></div><p class="err" role="alert"></p></form></dialog>
+<dialog id="templateEditor"><form><h2>Als Rechnungsvorlage speichern</h2><label>Name der Vorlage<input name="title" maxlength="160" required></label><div class="bar"><button class="btn p">Vorlage speichern</button><button class="btn" type="button" data-close>Abbrechen</button></div><p class="err" role="alert"></p></form></dialog>
+<dialog id="docEditor"><form><h2 id="docTitle"></h2><div class="grid"><label>Kundenstamm<select name="customerId"></select></label><label>Projekt<select name="projectId"></select></label></div><label>Kleinunternehmerhinweis nach § 19 UStG<select name="smallBusiness"><option value="yes">Anzeigen bei 0 %</option><option value="no">Ausblenden</option></select></label>
+<div class="grid"><label>Absender mit Anschrift<textarea name="seller" required></textarea></label><label>Kunde mit Anschrift<textarea name="customer" required></textarea></label></div>
+<div class="grid"><label>Steuernummer oder USt-IdNr.<input name="taxId"></label><label>Ausstellungsdatum<input type="date" name="date" required></label>
+<label id="dueLabel"><span></span><input type="date" name="due"></label><label>Leistungsdatum oder -zeitraum<input name="service"></label></div>
+<label>Einleitung (optional)<textarea name="intro"></textarea></label><h3>Positionen</h3><div class="bar" id="catalogTools"><label>Leistungskatalog<select id="catalogPicker"></select></label><button type="button" class="btn" id="catalogAdd">Baustein übernehmen</button></div><div id="positions"></div><button type="button" class="btn" id="addPosition">Position hinzufügen</button>
+<label>Gesamtrabatt (%)<input id="docDiscount" name="discount" type="number" min="0" max="100" step="0.01" placeholder="0"></label><p id="docTotal" aria-live="polite"></p><label>Zusätzliche Hinweise<textarea name="notes" placeholder="Die WA-Ci-Kontoverbindung wird auf Rechnungen automatisch eingesetzt."></textarea></label>
+<div class="bar"><button class="btn p">Speichern</button><button class="btn" type="button" data-close>Abbrechen</button></div><p class="err" role="alert"></p></form></dialog>
+<dialog id="docPreview" aria-label="Dokumentvorschau"><label id="zoomTools">Ansicht <select id="paperZoom"><option value="fit">An Breite anpassen</option><option value=".5">50 %</option><option value=".75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label><div id="paperViewport" tabindex="0" aria-label="Dokument"><div id="paper"></div></div><div class="bar"><button class="btn p" id="docPrint">PDF / Drucken</button><button type="button" class="btn" data-close>Schließen</button></div><p class="err" role="alert"></p></dialog>
+<div id="toast"></div>
+<script src="booking.js"></script><script src="catalog.js"></script><script src="excel.js"></script>
+<script src="receipt.js"></script><script src="office.js"></script>
+<script src="app.js"></script>
+</body></html>

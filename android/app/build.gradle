@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.9.2' }
+android {
+ namespace 'de.waci.buchhaltung'
+ compileSdk 35
+ packaging { resources { excludes += ['META-INF/versions/**/OSGI-INF/MANIFEST.MF'] } }
+ defaultConfig {
+   applicationId 'de.waci.buchhaltung'
+   minSdk 28
+   targetSdk 35
+   versionCode 121100 + Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+   versionName '1.2.11'
+ }
+}
+configurations.configureEach { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }
+dependencies {
+ implementation('androidx.core:core:1.15.0') { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'; exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8' }
+ implementation 'com.google.mlkit:text-recognition:16.0.1'
+ implementation 'com.github.mwiede:jsch:0.2.25'
+ implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
+}

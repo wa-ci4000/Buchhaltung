@@ -1,0 +1,79 @@
+name: Buchhaltung prüfen
+on:
+  push:
+    branches: [main, fix/buchhaltung-1.2.11]
+    paths: ['desktop/**', 'android/**', '.github/workflows/verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix desktop
+      - run: npm test --prefix desktop
+      - run: sudo apt-get update -qq && sudo apt-get install -y openssh-server openssh-sftp-server
+      - run: bash test/password-server.sh
+        working-directory: desktop
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: npm ci --prefix desktop --omit=dev --ignore-scripts
+      - run: python3 android/prepare.py
+      - run: gradle -p android assembleDebug
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: --win nsis --x64
+          - os: macos-15
+            target: --mac dmg --arm64
+          - os: macos-15
+            target: --mac dmg --x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - run: npm ci
+      - name: PDF-Ausgabe und Bedienung
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install pypdf pymupdf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($scale in '1','1.25','1.5','1.75','2') {
+            $env:DPR=$scale
+            npx --no-install electron test/preview-pixels.cjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          foreach ($test in 'catalog-pdf','catalog-behavior','catalog-short-pdf','repeat-header','invoice-footer','update-ui-states') {
+            npx --no-install electron "test/$test.cjs"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - run: npx --no-install electron-builder ${{ matrix.target }} --publish never

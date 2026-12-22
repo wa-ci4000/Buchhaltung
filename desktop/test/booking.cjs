@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {amount, nextDate, localDate} = require('../renderer/booking');
+for(const raw of ['12,34','12.34','12,34 €']) assert.equal(amount(raw),12.34);
+assert.equal(amount('1.234,56'),1234.56);
+for(const raw of ['12,345','12.345','3,4,5','8a','-1','1e4','1.2,34','']) assert.ok(Number.isNaN(amount(raw)), raw);
+assert.equal(nextDate('2026-01-31','2026-02-28','monatlich',1),'2026-03-31');
+assert.equal(nextDate('2024-02-29','2027-02-28','jährlich',1),'2028-02-29');
+assert.equal(nextDate('2026-01-31','2026-01-31','monatlich',1),'2026-02-28');
+const date = new Date('2026-12-31T23:15:00Z');
+date.getTimezoneOffset = () => -60;
+assert.equal(localDate(date),'2027-01-01');
+console.log('Beträge, Ortszeit und Serien OK');
