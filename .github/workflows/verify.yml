@@ -46,9 +46,9 @@ jobs:
         include:
           - os: windows-2022
             target: --win nsis --x64
-          - os: macos-latest
+          - os: macos-15-intel
             target: --mac dmg --arm64
-          - os: macos-latest
+          - os: macos-15-intel
             target: --mac dmg --x64
     runs-on: ${{ matrix.os }}
     defaults:
@@ -80,6 +80,9 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - run: npx --no-install electron-builder ${{ matrix.target }} --publish never
+      - name: macOS-App und lokale Signatur prüfen
+        if: runner.os == 'macOS'
+        run: bash tools/mac-local-sign.sh
 
       - uses: actions/upload-artifact@v4
         with:

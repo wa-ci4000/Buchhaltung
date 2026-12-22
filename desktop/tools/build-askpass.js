@@ -20,7 +20,16 @@ module.exports = async context => {
   build(context.electronPlatformName, arch);
   const dir=path.join(__dirname,'..','native',context.electronPlatformName+'-'+arch);
   if(context.electronPlatformName==='darwin'){
-    execFileSync('swiftc',['-target',(arch==='x64'?'x86_64':'arm64')+'-apple-macos12.0',path.join(__dirname,'receipt-ocr.swift'),'-o',path.join(dir,'receipt-ocr')]);
+    // Test the same Vision helper on the CI host and on the target architecture.
+    const output=path.join(dir,'receipt-ocr');
+    const parts=['x86_64','arm64'].map(cpu=>{
+      const part=output+'-'+cpu;
+      execFileSync('swiftc',['-target',cpu+'-apple-macos12.0',path.join(__dirname,'receipt-ocr.swift'),'-o',part],{stdio:'inherit'});
+      return part;
+    });
+    execFileSync('lipo',['-create',...parts,'-output',output],{stdio:'inherit'});
+    for(const part of parts)fs.unlinkSync(part);
+    execFileSync('codesign',['--force','--sign','-',output],{stdio:'inherit'});
   }else fs.copyFileSync(path.join(__dirname,'receipt-ocr.ps1'),path.join(dir,'receipt-ocr.ps1'));
   if(process.env.CI && process.platform==='win32')execFileSync(require('electron'),[path.join(__dirname,'../test/customer-electron.js')],{stdio:'inherit',timeout:60000});
   if(process.env.CI)execFileSync(require('electron'),[path.join(__dirname,'../test/receipt-electron.js')],{stdio:'inherit',timeout:120000,env:{...process.env,RECEIPT_BIN:dir}});
