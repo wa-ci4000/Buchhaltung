@@ -16,7 +16,7 @@
   <div class="big"><div><span id="lU"></span><b id="hU" class="ein"></b></div><div><span id="lA"></span><b id="hA" class="aus"></b></div><div><span id="lG"></span><b id="hG"></b></div></div>
  </div></div>
  <main>
- <dialog id="sideMenu" aria-label="Navigation"><button id="menuClose" class="btn">Schließen</button><nav id="nav"><button data-t="buch" class="on">Buchhaltung</button><button data-t="tasks">To-Do-Liste</button><button data-t="ideas">Ideensammlung</button><button data-t="quotes">Angebote</button><button data-t="invoices">Rechnungen</button><button data-t="catalog">Leistungskatalog</button><button data-t="compare">Dokumente vergleichen</button><button data-t="clients">Kunden</button><button data-t="projects">Projektakten</button><button data-t="monitor">Wiedervorlage</button><button data-t="aus">Auswertung</button><button data-t="dat">DATEV-Export</button><button data-t="set">Einstellungen</button></nav></dialog>
+ <dialog id="sideMenu" aria-label="Navigation"><button id="menuClose" class="btn">Schließen</button><nav id="nav"><button data-t="buch" class="on">Buchhaltung</button><button data-t="tasks">To-Do-Liste</button><button data-t="ideas">Ideensammlung</button><button data-t="quotes">Angebote</button><button data-t="invoices">Rechnungen</button><button data-t="catalog">Leistungskatalog</button><button data-t="dotCatalog">SchulDOT</button><button data-t="compare">Dokumente vergleichen</button><button data-t="clients">Kunden</button><button data-t="projects">Projektakten</button><button data-t="monitor">Wiedervorlage</button><button data-t="aus">Auswertung</button><button data-t="dat">DATEV-Export</button><button data-t="set">Einstellungen</button></nav></dialog>
 
  <section id="buch" class="on">
   <div class="bar"><button class="btn p" id="neu">+ Neue Buchung</button><button class="btn" id="excelImport">Excel importieren</button><button class="btn" id="fort">Wiederkehrende fortschreiben</button>
@@ -31,6 +31,23 @@
 <section id="quotes"><div class="office-head"><h2>Angebote</h2><button id="quoteNew" class="btn p">Angebot erstellen</button></div><div id="quoteList"></div></section>
 <section id="invoices"><div class="office-head"><h2>Rechnungen</h2><button id="invoiceNew" class="btn p">Rechnung erstellen</button></div><div id="invoiceList"></div><h3>Rechnungsvorlagen</h3><div id="templateList"></div></section>
 <section id="catalog"><div class="office-head"><h2>Leistungskatalog</h2><span class="bar" style="margin:0"><button id="catalogPdfShort" class="btn" type="button">Kurz-PDF</button><button id="catalogPdfDetailed" class="btn" type="button">Ausführliches PDF</button><button id="catalogNew" class="btn p">Baustein anlegen</button></span></div><p class="note">Bausteine per Drag &amp; Drop oder mit den Pfeilen sortieren. Die Reihenfolge wird gespeichert.</p><div id="catalogList"></div></section>
+<section id="dotCatalog">
+  <div class="office-head"><h2>SchulDOT · Leistungskatalog</h2><button class="btn p" id="dotPdf">DOT-Auswahl als PDF</button></div>
+  <div class="bar">
+    <label>Schülerzahl<input id="dotSize" type="number" min="1" max="9999999" step="1" required value="500"></label>
+    <button class="btn" data-package="mini">Minimalpaket</button>
+    <button class="btn" data-package="school">Schulverwaltungspaket</button>
+    <button class="btn" data-package="all">Rund-um-Schulpaket</button>
+    <button class="btn" data-package="none">Auswahl leeren</button>
+  </div>
+  <label class="remember"><input type="checkbox" id="dotDesign">Individuelles Schul-Design · 1.000,00 € einmalig, ohne Rabatt</label>
+  <div class="dotSummary" aria-live="polite"><strong id="dotTotal"></strong><div id="dotBreakdown"></div></div>
+  <p class="note">Ab 10 kostenpflichtigen Modulen gibt es 5 % Rabatt, danach je Modul einen Prozentpunkt mehr bis 20 %. Inklusivmodule werden automatisch gewählt. Sonderpreise für kleine Schulen auf Anfrage.</p>
+  <p class="note">Preisstand 22.12.2026 · schuldot.de/preise.html · Die Auswahl gilt für diese Sitzung und ändert den eigenen Katalog nicht.</p>
+  <div class="bar"><label>Module suchen<input id="dotSearch" type="search" placeholder="Name oder Funktion"></label>
+    <label class="remember"><input type="checkbox" id="dotOnly">Nur Auswahl</label><span id="dotFound" class="note"></span></div>
+  <div id="dotRows"></div>
+</section>
 <section id="compare"><h2>Dokumente vergleichen</h2><div class="bar"><label>Dokument<select id="comparePicker"></select></label><button id="compareAdd" class="btn">Tab hinzufügen</button></div><p id="compareEmpty">Wähle ein Dokument, um es als Vergleichstab zu öffnen.</p><div id="comparePanels" class="comparePanels"></div></section>
  <section id="clients"><h2>Kunden</h2><button id="newClient" class="btn p">Kunde anlegen</button><div id="clientsList"></div></section>
 <section id="projects"><h2>Projektakten</h2><button id="newProject" class="btn p">Projekt anlegen</button><div id="projectsList"></div></section>
@@ -124,6 +141,6 @@
 <dialog id="docPreview" aria-label="Dokumentvorschau"><label id="zoomTools">Ansicht <select id="paperZoom"><option value="fit">An Breite anpassen</option><option value=".5">50 %</option><option value=".75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label><div id="paperViewport" tabindex="0" aria-label="Dokument"><div id="paper"></div></div><div class="bar"><button class="btn p" id="docPrint">PDF / Drucken</button><button type="button" class="btn" data-close>Schließen</button></div><p class="err" role="alert"></p></dialog>
 <div id="toast"></div>
 <script src="booking.js"></script><script src="catalog.js"></script><script src="excel.js"></script>
-<script src="receipt.js"></script><script src="office.js"></script>
+<script src="receipt.js"></script><script src="dot.js"></script><script src="office.js"></script>
 <script src="app.js"></script>
 </body></html>

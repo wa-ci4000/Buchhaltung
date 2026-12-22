@@ -1,6 +1,6 @@
 {
   "name": "wa-ci-buchhaltung",
-  "version": "1.2.11",
+  "version": "1.2.12",
   "description": "Buchhaltung WA-Ci GbR (offline, verschlüsselt, mit Abgleich für zwei Benutzer)",
   "main": "main.js",
   "author": "WA-Ci GbR",
@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/booking-ui.cjs && node test/booking.cjs && node test/service-catalog.cjs && node test/optional-quote.cjs && node test/catalog-button.cjs && node test/sync-test.js && node test/sftp-test.js",
+    "test": "node test/dot.cjs && node test/booking-ui.cjs && node test/booking.cjs && node test/service-catalog.cjs && node test/optional-quote.cjs && node test/catalog-button.cjs && node test/sync-test.js && node test/sftp-test.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis portable",
     "dist:mac": "electron-builder --mac dmg zip"

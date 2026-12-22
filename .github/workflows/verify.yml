@@ -36,6 +36,11 @@ jobs:
       - run: npm ci --prefix desktop --omit=dev --ignore-scripts
       - run: python3 android/prepare.py
       - run: gradle -p android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Buchhaltung-Android-Debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
   desktop:
     strategy:
       fail-fast: false
@@ -77,3 +82,11 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - run: npx --no-install electron-builder ${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Buchhaltung-${{ matrix.os }}-${{ strategy.job-index }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+          if-no-files-found: error

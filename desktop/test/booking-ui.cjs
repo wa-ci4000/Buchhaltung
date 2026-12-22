@@ -16,6 +16,27 @@ setTimeout(async()=>{
 try{
 assert.equal(el('app').hidden,false,el('lock').textContent);
 assert.match(el('catalogList').textContent,/Service/);
+const own=el('catalogList').innerHTML;
+w.document.querySelector('[data-t="dotCatalog"]').click();
+assert.ok(el('dotCatalog').classList.contains('on'));
+assert.equal(el('dotRows').children.length,41);
+const preset=key=>w.document.querySelector('[data-package="'+key+'"]').click();
+preset('mini');
+assert.match(el('dotTotal').textContent,/874,40/);
+el('dotSize').value='0';el('dotSize').oninput();
+assert.equal(el('dotPdf').disabled,true);
+el('dotSize').value='500';preset('all');
+el('dotDesign').click();
+assert.match(el('dotBreakdown').textContent,/5.371,60/);
+el('dotSearch').value='Klassenbuch';el('dotSearch').oninput();
+await el('dotPdf').onclick();
+assert.equal((printed.match(/<article>/g)||[]).length,41);
+assert.match(printed,/4.371,60/);
+assert.match(require('../invoice-print').prepareInvoicePrintHtml(printed).footerTemplate,/SchulDOT/);
+preset('none');
+assert.ok(el('dotPdf').disabled);
+w.document.querySelector('[data-t="catalog"]').click();
+assert.equal(el('catalogList').innerHTML,own);
 await el('catalogPdfShort').onclick();
 assert.match(printed,/Auf Anfrage/);
 assert.match(printed,/Service/);
