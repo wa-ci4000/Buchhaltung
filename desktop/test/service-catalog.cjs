@@ -42,6 +42,13 @@ const catalog=require('../renderer/catalog');
     assert.equal(converted.id,first.id);
     assert.deepEqual(store.officeList()[0].line,line);
     assert.throws(()=>store.officeSave({...previous,action:'delete'}),/geändert/);
+    const range={...converted,priceMode:'range',maxCents:5000};
+    for(const maxCents of [undefined,1999,0,5000.5])assert.throws(()=>store.officeSave({...range,maxCents}),/Bis-Preis/);
+    const saved=store.officeSave(range);
+    assert.equal(store.officeList()[0].maxCents,5000);
+    const from=store.officeSave({...saved,priceMode:'from'});
+    assert.equal(from.maxCents,undefined);
+    assert.equal(store.officeList()[0].priceMode,'from');
     store.lock();
     console.log('service catalog tests passed');
   }finally{

@@ -105,6 +105,18 @@ const office=(()=>{
   }
 
   /* Leistungskatalog als PDF (gleicher Seitenaufbau wie Angebot und Rechnung) */
+  function catalogPrice(item,discount=0,separator=' '){
+    const value=cents=>money(afterDiscount(cents,discount));
+    const start=value(item.line.cents);
+    if(item.priceMode==='from')return 'ab '+start;
+    if(item.priceMode==='range')return 'von '+start+separator+'bis '+value(item.maxCents);
+    return start;
+  }
+  function catalogPriceMarkup(item){
+    const price=catalogPrice(item,0,'<br>');
+    if(!item.line.discount)return price;
+    return '<del>'+price+'</del><span class="discountedAmount">'+catalogPrice(item,item.line.discount,'<br>')+'</span>';
+  }
   function catalogHtml(items,mode){
     const short=mode==='short';
     const ref=records.filter(x=>x.seller).sort((a,b)=>b.revision-a.revision)[0]||{};
@@ -117,7 +129,7 @@ const office=(()=>{
         return '<div class="invItem'+(short?' catShort':'')+'"><span class="invBadge">'+(i+1)+'</span><div><strong>'+
           escape(item.title)+'</strong>'+detail+'</div><strong class="invAmount">Auf Anfrage</strong></div>';
       }
-      const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${linePriceMarkup({...l,qty:1000})}<small>netto je Einheit</small></strong></div>`}).join('');
+      const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${catalogPriceMarkup(item)}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${catalogPriceMarkup(item)}<small>netto je Einheit</small></strong></div>`}).join('');
     const sample=paper({kind:'quote',number:'',date:'',lines:[],seller:'',customer:'',discount:0}),headImg=/<img class="invHead"[^>]*>/.exec(sample)[0],footImg=/<div class="invFoot">(<img [^>]*>)/.exec(sample)[1];
     const page=`<article class="invoicePage">${headImg}<div class="invBody">
       <div class="invAddress"><div><div class="invSender">${escape(seller.split('\n').join(' · '))}</div><div class="invRecipient"><b>Leistungsübersicht${short?' (Kurzfassung)':''}</b><br>Web, Apps &amp; Corporate Identity</div></div>
@@ -282,11 +294,11 @@ const office=(()=>{
     const items=catalogItems();
     const picker=el('catalogPicker'), selected=picker.value;
     picker.replaceChildren(new Option(items.length?'Baustein auswählen':'Keine Bausteine vorhanden',''),
-      ...items.map(item=>new Option(item.title,item.id)));
+      ...items.map(item=>new Option(item.title+' · '+catalogPrice(item),item.id)));
     if(items.some(item=>item.id===selected))picker.value=selected;
     el('catalogAdd').disabled=!picker.value;
     el('catalogList').innerHTML=items.map((item,index)=>'<article class="office-row catalog-row" draggable="true" data-catalog-row="'+escape(item.id)+'"><div><strong>'+escape(item.title)+'</strong><p>'+
-      money(item.line.cents)+' netto je Einheit</p></div><div class="catalog-actions"><button type="button" class="btn" data-catalog-move="up" data-id="'+escape(item.id)+'" '+(index===0?'disabled':'')+'>↑</button><button type="button" class="btn" data-catalog-move="down" data-id="'+escape(item.id)+'" '+(index===items.length-1?'disabled':'')+'>↓</button>'+button('Bearbeiten','editCatalog',item.id)+button('Löschen','deletePreset',item.id)+'</div></article>').join('')||'<p>Der Leistungskatalog ist leer.</p>';
+      catalogPrice(item)+' netto je Einheit</p></div><div class="catalog-actions"><button type="button" class="btn" data-catalog-move="up" data-id="'+escape(item.id)+'" '+(index===0?'disabled':'')+'>↑</button><button type="button" class="btn" data-catalog-move="down" data-id="'+escape(item.id)+'" '+(index===items.length-1?'disabled':'')+'>↓</button>'+button('Bearbeiten','editCatalog',item.id)+button('Löschen','deletePreset',item.id)+'</div></article>').join('')||'<p>Der Leistungskatalog ist leer.</p>';
     const legacy=serviceCatalog.sortCatalogItems(records.filter(item=>item.kind==='service'));
     if(legacy.length)el('catalogList').insertAdjacentHTML('beforeend',
       '<h3>Leistungen ohne Preis</h3><p>Im PDF mit „Auf Anfrage“ gekennzeichnet.</p>'+
@@ -302,6 +314,25 @@ const office=(()=>{
     editing={id,revision,kind:'catalogItem',sortOrder:Number.isSafeInteger(item.sortOrder)?item.sortOrder:catalogItems().length};
     const row=positionRow(item.line||{label:'',qty:1000,cents:0,tax:0},true);
     row.querySelector('button').remove();
+    const mode=el('catalogPriceMode');
+    mode.value=item.priceMode||'fixed';
+    const price=row.querySelectorAll('input')[2];
+    price.type='text';
+    price.inputMode='decimal';
+    price.value=price.value.replace('.',',');
+    const end=document.createElement('label');
+    end.innerHTML='Bis netto (€)<input type="text" inputmode="decimal" placeholder="1.000,00">';
+    row.querySelector('.billingPeriod').closest('label').before(end);
+    const max=end.querySelector('input');
+    max.id='catalogMaxPrice';
+    max.value=item.maxCents==null?'':(item.maxCents/100).toFixed(2).replace('.',',');
+    mode.onchange=()=>{
+      const range=mode.value==='range';
+      end.hidden=max.disabled=!range;
+      max.required=range;
+      price.parentElement.firstChild.textContent=range?'Von netto (€)':mode.value==='from'?'Ab netto (€)':'Netto je Einheit (€)';
+    };
+    mode.onchange();
     el('catalogPosition').replaceChildren(row);
     form('catalogEditor').querySelector('.err').textContent='';
     el('catalogEditor').showModal();
@@ -383,7 +414,24 @@ const office=(()=>{
     scalePreview();viewport.scrollTo(0,0);
   }
   for(const [id,handler] of [['taskEditor',async f=>save({...editing,...Object.fromEntries(new FormData(f)),kind:'task'})],
-    ['catalogEditor',async()=>{const line=readPosition(el('catalogPosition').firstElementChild);return save({...editing,line,title:line.label});}],
+    ['catalogEditor',async()=>{
+      const row=el('catalogPosition').firstElementChild;
+      const line=readPosition(row);
+      const priceMode=el('catalogPriceMode').value;
+      const parse=input=>{
+        const amount=booking.amount(input.value);
+        if(!Number.isFinite(amount)||amount<0||amount>99999999)
+          throw Error('Bitte einen gültigen Nettopreis mit höchstens zwei Nachkommastellen eingeben.');
+        return Math.round(amount*100);
+      };
+      line.cents=parse(row.querySelectorAll('input')[2]);
+      const data={...editing,line,title:line.label,priceMode};
+      if(priceMode==='range'){
+        data.maxCents=parse(el('catalogMaxPrice'));
+        if(data.maxCents<=line.cents)throw Error('Der Bis-Preis muss größer als der Von-Preis sein.');
+      }
+      return save(data);
+    }],
     ['templateEditor',async f=>save({...editing,title:f.elements.title.value})],
     ['docEditor',async f=>save({...editing,...Object.fromEntries(new FormData(f)),discount:Number(f.discount.value),lines:lines(),templateVersion:1,smallBusiness:f.smallBusiness.value==='yes'})]]){
     form(id).onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=e.submitter;btn.disabled=true;
@@ -402,6 +450,15 @@ const office=(()=>{
        !first.querySelector('textarea').value && !first.querySelector('.annotation').value &&
        readPosition(first).cents===0)first.remove();
     addLine(item.line);
+    if(item.priceMode==='from'||item.priceMode==='range'){
+      const price=el('positions').lastElementChild.querySelectorAll('input')[2];
+      price.value='';
+      const hint=document.createElement('small');
+      hint.textContent='Katalog: '+catalogPrice(item)+' netto. Bitte konkreten Preis eintragen.';
+      price.parentElement.append(hint);
+      updateTotal();
+      price.focus();
+    }
   };
   el('comparePicker').onchange=()=>{el('compareAdd').disabled=!el('comparePicker').value};
   el('compareAdd').onclick=()=>compareDocument(el('comparePicker').value);

@@ -36,6 +36,8 @@ let watchdog;
     host = new BrowserWindow({ show: false });
     await host.loadURL('data:text/html,<body></body>');
     const records = [ref, item('01', 10123, 2), item('02', 6789, 0), item('03', 25000, 1)];
+    records[1].priceMode='from';
+    Object.assign(records[3],{priceMode:'range',maxCents:100000});
     const built = await host.webContents.executeJavaScript(`(() => {
       const dummy = new Proxy(function(){}, {
         get: (t,k) => k === Symbol.toPrimitive ? () => '' : dummy,
@@ -66,6 +68,10 @@ let watchdog;
     assert.ok(built.fullHtml.includes('DETAILTEXT-DARF-IN-KURZ-NICHT-ERSCHEINEN'),
       'detailed PDF must retain long descriptions');
 
+    for(const html of [built.shortHtml,built.fullHtml]){
+      assert.match(html,/ab 101,23/);
+      assert.match(html,/von 250,00.*<br>bis 1.000,00/);
+    }
     const prepared = prepareInvoicePrintHtml(built.shortHtml);
     pdfWindow = new BrowserWindow({
       show: false,
@@ -86,7 +92,7 @@ let watchdog;
 import sys, json, pymupdf
 doc = pymupdf.open(sys.argv[1])
 text = ''.join(page.get_text() for page in doc)
-required = ['Leistung 01', 'Leistung 02', 'Leistung 03', '101,23', '67,89', '250,00', 'netto je Einheit']
+required = ['Leistung 01', 'Leistung 02', 'Leistung 03', '101,23', '67,89', '250,00', '1.000,00', 'netto je Einheit']
 missing = [value for value in required if value not in text]
 print(json.dumps({'pages': len(doc), 'missing': missing}))
 `;

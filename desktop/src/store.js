@@ -207,7 +207,11 @@ class Store {
       if(!title||title.length>500)throw Error('Bitte einen Namen mit höchstens 500 Zeichen eingeben.');
       if(kind==='catalogItem'){
         validatePositions({lines:[a.line]});
-        data={kind,title,line:a.line,sortOrder:Number.isSafeInteger(a.sortOrder)&&a.sortOrder>=0?a.sortOrder:0};
+        const priceMode=a.priceMode??'fixed';
+        if(!['fixed','from','range'].includes(priceMode)) throw Error('Ungültige Preisangabe.');
+        if(priceMode==='range' && (!Number.isSafeInteger(a.maxCents) || a.maxCents<=a.line.cents || a.maxCents>9999999900))
+          throw Error('Der Bis-Preis muss größer als der Von-Preis sein und darf 99.999.999 € nicht überschreiten.');
+        data={kind,title,line:a.line,priceMode,...(priceMode==='range'?{maxCents:a.maxCents}:{}),sortOrder:Number.isSafeInteger(a.sortOrder)&&a.sortOrder>=0?a.sortOrder:0};
       }else{
         const invoice=this.officeList().find(record=>record.id===a.invoiceId&&record.kind==='invoice'&&record.final);
         if(!invoice)throw Error('Die ausgestellte Rechnung wurde nicht gefunden.');
