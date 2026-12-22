@@ -13,7 +13,8 @@ shutil.copy(desktop/'build/icon.png',icon)
 shutil.copy(desktop/'node_modules/sql.js/dist/sql-asm.js',assets/'sql.js')
 s=(desktop/'src/store.js').read_text()
 a=s.index('const fs = require'); b=s.index('const MAX_FILE',a)
-s=s[:a]+"const {fs,path,crypto,Buffer,enc,dec,kdf,uuid}=mobile;\n"+s[b:]
+logic=(desktop/'src/business.js').read_text().replace('module.exports=businessOperation;','')
+s=s[:a]+"const {fs,path,crypto,Buffer,enc,dec,kdf,uuid}=mobile;\nconst core=businessCore,dot=window.dotRates;\n"+logic+"\n"+s[b:]
 a=s.index('const sqlLib =');b=s.index('\n',a)
 s=s[:a]+'const sqlLib = async () => SQL ??= await initSqlJs();'+s[b:]
 (assets/'store.js').write_text('window.Store=(()=>{\n'+s.replace('module.exports = { Store };','return Store;')+'\n})();')

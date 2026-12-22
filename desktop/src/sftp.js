@@ -90,10 +90,15 @@ async function syncSftp(store, config, transport, password) {
       store.verifyEncrypted(fs.readFileSync(path.join(files,name)));
       publish('files/'+name,name); sent++;
     }
+    for(const name of fs.readdirSync(files)){
+      if(attachment.test(name)&&!names.has(name+'.bak'))publish('files/'+name,name+'.bak');
+    }
+    const archive=store.backup(stage);
+    publish(archive,archive);
     publish(mine,mine);
     await run([...enter,...uploads]);
     if (store.key!==key) throw new Error('Tresor wurde während des Abgleichs gesperrt.');
-    store.markSynced();
+    store.markSynced(true);
     return {...result,dateienHoch:sent,dateienRunter:fetched.length};
   } finally { fs.rmSync(stage,{recursive:true,force:true}); }
 }

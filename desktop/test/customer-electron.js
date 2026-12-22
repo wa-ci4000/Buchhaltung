@@ -8,7 +8,7 @@ app.whenReady().then(async()=>{
   const store=await Store.open(tmp);store.create('Test','Kunden-Testpassphrase');
   for(const [name,fn] of Object.entries({
     state:()=>store.state(),list:()=>store.list(),cfgGet:()=>store.cfgGet(),
-    officeList:()=>store.officeList(),officeSave:a=>store.officeSave(a)
+    business:a=>store.business(a),officeList:()=>store.officeList(),officeSave:a=>store.officeSave(a)
   }))ipcMain.handle(name,(_,a)=>({ok:true,data:fn(a)}));
   const win=new BrowserWindow({webPreferences:{preload:path.join(__dirname,'../preload.js')}});
   const wc=win.webContents,js=code=>wc.executeJavaScript(code);

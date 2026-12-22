@@ -21,7 +21,18 @@ const {syncSftp,batch}=require('../src/sftp');
     const remote=path.join(folder,'waci-'+a.vault.tresorId);
     assert.equal(fs.statSync(remote).mode & 0o777,0o700);
     const names=fs.readdirSync(remote);
-    assert.equal(names.length,2);
+    assert.equal(names.length,4);
+    assert.ok(names.includes(file.id+'.bin.bak'));
+    assert.ok(names.some(n=>n.endsWith('.wabak')));
+    const archive=path.join(remote,names.find(n=>n.endsWith('.wabak'))),dest=path.join(root,'restore');
+    await assert.rejects(Store.restoreBackup(archive,dest,'invalid'));
+    await Store.restoreBackup(archive,dest,'test-passphrase-A');
+    await assert.rejects(Store.restoreBackup(archive,dest,'test-passphrase-A'));
+    const restored=await Store.open(dest);
+    restored.unlock('test-passphrase-A');
+    assert.deepEqual(restored.list(),a.list());
+    assert.deepEqual(restored.getFile(file.id).data,secret);
+    restored.lock();
     for(const n of names){
       const p=path.join(remote,n), data=fs.readFileSync(p);
       assert.equal(fs.statSync(p).mode & 0o777,0o600);
@@ -34,7 +45,7 @@ const {syncSftp,batch}=require('../src/sftp');
     await syncSftp(b,config,transport);
     await syncSftp(a,config,transport);
     assert.equal(a.list().length,2);
-    assert.equal(fs.readdirSync(remote).length,3);
+    assert.equal(fs.readdirSync(remote).filter(f=>f.endsWith('.wabak')).length,4);
     console.log('SFTP-Rundlauf mit zwei Tresoren erfolgreich');
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 })().catch(e=>{console.error(e);process.exitCode=1});

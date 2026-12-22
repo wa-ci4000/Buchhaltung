@@ -160,9 +160,9 @@ const office=(()=>{
     el('clientsList').innerHTML=rows('customer',c=>'<div class="office-row"><div><strong>'+escape(c.title)+'</strong><p>'+escape([c.address,c.contact].filter(Boolean).join(' · '))+'</p></div>'+button('Bearbeiten','master',c.id)+'</div>');
     const items=choices();
     el('projectsList').innerHTML=rows('project',p=>'<div class="card"><strong>'+escape(p.title)+'</strong> '+escape(records.find(c=>c.id===p.customerId)?.title||'')+' '+button('Projekt bearbeiten','master',p.id)+items.filter(i=>p.links.includes(i.key)||records.some(r=>r.id===i.key&&r.projectId===p.id)).map(i=>'<p>'+escape(i.label)+' '+(i.action?button('Öffnen',i.action,i.key):button('Buchung öffnen','booking',i.key.slice(2))+i.files.map(f=>button(escape(f.name),'attachment',f.id)).join(''))+'</p>').join('')+'</div>');
-    const invoices=records.filter(r=>r.kind==='invoice'&&r.final&&!r.paid).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
-    el('openList').innerHTML='<p>Summe offen: <strong>'+money(invoices.reduce((n,r)=>n+amounts(r.lines,r.discount).total,0))+'</strong></p>'+invoices.map(r=>'<p>'+escape(r.number+' · '+r.customer.split('\n')[0])+' · '+money(amounts(r.lines,r.discount).total)+' · '+(r.due?(r.due<today()?'Überfällig seit ':'Fällig am ')+date(r.due):'Ohne Fälligkeitsdatum')+' '+button('Ansehen','view',r.id)+button('Bezahlt','paid',r.id)+'</p>').join('');
-    el('followList').innerHTML=records.filter(r=>r.kind==='quote'&&r.final&&!records.some(i=>i.kind==='invoice'&&i.final&&i.sourceNumber===r.number)).sort((a,b)=>(a.follow||a.due||'9999').localeCompare(b.follow||b.due||'9999')).map(r=>'<div class="office-row"><div>'+escape(r.number+' · '+r.customer.split('\n')[0])+'<p>'+(r.followDone?'Erledigt':r.follow||r.due?'Nachfassen am '+date(r.follow||r.due):'Termin offen')+'</p></div><div><label>Nachfasstermin<input type="date" value="'+escape(r.follow||r.due||'')+'"></label>'+button('Termin speichern','schedule',r.id)+button(r.followDone?'Wieder öffnen':'Erledigt','followDone',r.id)+'</div></div>').join('')||'<p>Keine Angebote zum Nachfassen.</p>';
+    const invoices=records.filter(r=>r.kind==='invoice'&&r.final&&businessOS.balance(r).open>0).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+    el('openList').innerHTML='<p>Summe offen: <strong>'+money(invoices.reduce((n,r)=>n+businessOS.balance(r).open,0))+'</strong></p>'+invoices.map(r=>'<p>'+escape(r.number+' · '+r.customer.split('\n')[0])+' · '+money(businessOS.balance(r).open)+' · '+(businessOS.due(r)?(businessOS.due(r)<today()?'Überfällig seit ':'Fällig am ')+date(businessOS.due(r)):'Ohne Fälligkeitsdatum')+' '+button('Ansehen','view',r.id)+businessOS.button('Zahlung','pay',r.id)+'</p>').join('');
+    el('followList').innerHTML=records.filter(r=>r.kind==='quote'&&r.final&&!businessOS.accepted(r.id)&&!records.some(i=>i.kind==='invoice'&&i.final&&i.sourceNumber===r.number)).sort((a,b)=>(a.follow||a.due||'9999').localeCompare(b.follow||b.due||'9999')).map(r=>'<div class="office-row"><div>'+escape(r.number+' · '+r.customer.split('\n')[0])+'<p>'+(r.followDone?'Erledigt':r.follow||r.due?'Nachfassen am '+date(r.follow||r.due):'Termin offen')+'</p></div><div><label>Nachfasstermin<input type="date" value="'+escape(r.follow||r.due||'')+'"></label>'+button('Termin speichern','schedule',r.id)+button(r.followDone?'Wieder öffnen':'Erledigt','followDone',r.id)+'</div></div>').join('')||'<p>Keine Angebote zum Nachfassen.</p>';
   }
   function openMaster(kind,d={}){
     editing={...d,kind};const f=form('masterEditor');f.reset();options(f.customerId,'customer');setValues(f,d);
@@ -203,6 +203,7 @@ const office=(()=>{
     return 'hsl('+hash%360+' 65% 45%)';
   }
   function render(){
+    businessOS.render(records);
     renderIdeas();
     renderCatalog();
     renderComparison();
@@ -219,10 +220,12 @@ const office=(()=>{
         if(!d.final)actions+=button('Bearbeiten','edit',d.id)+button('Ausstellen','issue',d.id);
         if(kind==='quote'){
           actions+=button('Duplizieren','duplicate',d.id);
-          actions+=invoice?button('Rechnung öffnen','view',invoice.id):button('Angenommen · In Rechnung umwandeln','convert',d.id);
-          actions+=button('Löschen','deleteQuote',d.id);
-        }else if(d.final)actions+=button('Als Rechnungsvorlage speichern','makeTemplate',d.id)+button(d.paid?'Als offen markieren':'Als bezahlt markieren','paid',d.id)+button('In Buchhaltung übernehmen','bookInvoice',d.id);
-        const status=invoice?'In Rechnung übernommen':!d.final?'In Bearbeitung':kind==='quote'?'Ausgestellt':d.paid?'Bezahlt':'Offen';
+          if(invoice)actions+=button('Rechnung öffnen','view',invoice.id);
+          else if(d.final&&!businessOS.accepted(d.id))actions+=businessOS.button('Angebot annehmen','accept',d.id);
+          else if(!d.final)actions+=button('Rechnungsentwurf','convert',d.id);
+          if(!businessOS.accepted(d.id))actions+=button('Löschen','deleteQuote',d.id);
+        }else if(d.final)actions+=button('Als Rechnungsvorlage speichern','makeTemplate',d.id)+businessOS.invoiceActions(d);
+        const status=businessOS.accepted(d.id)?'Angenommen':invoice?'In Rechnung übernommen':!d.final?'In Bearbeitung':kind==='quote'?'Ausgestellt':businessOS.status(d);
         return '<div class="office-row"><div><strong>'+escape(d.customer.split('\n')[0])+'</strong><p>'+escape(d.number)+' · '+date(d.date)+' · '+status+'</p></div><div><b>'+priceSummary(kind,d.lines,d.discount)+'</b> '+actions+'</div></div>';
       }).join(''):'<p class="empty">Noch keine '+(kind==='quote'?'Angebote':'Rechnungen')+'.</p>';
     }

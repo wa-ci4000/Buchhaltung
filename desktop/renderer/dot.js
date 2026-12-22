@@ -67,6 +67,7 @@
     module.exports={calculate,rows,packages,tariff};
     return;
   }
+  window.dotRates={calculate,rows,packages,tariff};
   const el=id=>document.getElementById(id);
   const size=el('dotSize'),design=el('dotDesign'),pdf=el('dotPdf'),search=el('dotSearch');
   const controls=rows.map(r=>{
@@ -97,7 +98,7 @@
   function refresh(){
     let result;
     try{result=calculate(selected(),size.valueAsNumber,design.checked)}
-    catch(e){el('dotTotal').textContent=e.message;el('dotBreakdown').textContent='';pdf.disabled=true;
+    catch(e){el('dotOptimize').replaceChildren();el('dotTotal').textContent=e.message;el('dotBreakdown').textContent='';pdf.disabled=true;
       for(const {price,r} of controls)price.textContent=tariff(r);
       return}
     const {items,count,percent,gross,annual,first}=result;
@@ -111,6 +112,14 @@
     el('dotBreakdown').textContent=items.length+' gewählt · '+count+' kostenpflichtig · '+money(gross)+' vor Rabatt · '+percent+' % Rabatt (−'+money(gross-annual)+')'+
       (design.checked?' · Erstes Jahr mit Design '+money(first):'');
     pdf.disabled=!items.length;
+    const best=businessCore.optimize(window.dotRates,selected(),size.valueAsNumber);
+    const panel=el('dotOptimize');
+    panel.textContent=best.saving?'Mit '+best.extra.join(', ')+' sinkt der Jahrespreis um '+money(best.saving)+' auf '+money(best.annual)+'. ':'Paketvergleich · Keine günstigere Erweiterung durch weitere Module.';
+    if(best.saving){
+      const apply=document.createElement('button');apply.className='btn';apply.textContent='Erweiterung übernehmen';
+      apply.onclick=()=>{for(const c of controls)if(best.extra.includes(c.r.name))c.box.checked=true;refresh()};
+      panel.append(apply);
+    }
     filter();
     return result;
   }
@@ -147,5 +156,6 @@
     try{await wa.officePrint({name:'SchulDOT-Leistungskatalog',html:printHtml(result,size.valueAsNumber,design.checked)})}
     catch(e){alert(e.message)}finally{refresh()}
   };
+  window.dotSelection=()=>({students:size.valueAsNumber,modules:selected(),design:design.checked});
   select('all');
 })();

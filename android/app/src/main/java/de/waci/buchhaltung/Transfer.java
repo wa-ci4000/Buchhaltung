@@ -51,6 +51,13 @@ class Transfer {
     }
    }else{
     for(File f:Objects.requireNonNull(files.listFiles()))if(bin.matcher(f.getName()).matches()&&!names.contains(f.getName()))publish(s,f);
+    for(File f:Objects.requireNonNull(files.listFiles())){
+     if(bin.matcher(f.getName()).matches()&&!names.contains(f.getName()+".bak")){
+      File copy=new File(stage,f.getName()+".bak");
+      Files.copy(f.toPath(),copy.toPath());publish(s,copy);
+     }
+    }
+    for(File f:Objects.requireNonNull(stage.listFiles()))if(f.getName().endsWith(".wabak"))publish(s,f);
     publish(s,new File(stage,mine));
    }
   }finally{session.disconnect();}

@@ -48,13 +48,14 @@ function showUnlock(user){
  const go=async()=>{$('#kb').disabled=true;try{await wa.unlock({pass:$('#k1').value});await begin(false)}catch(e){$('#ke').textContent=e.message;$('#kb').disabled=false}};
  $('#kb').onclick=go;$('#k1').onkeydown=e=>{if(e.key==='Enter')go()};$('#k1').focus()}
 async function loadAll(){
+ await businessOS.load();
  const[b,c,st,records]=await Promise.all([wa.list(),wa.cfgGet(),wa.state(),wa.officeList()]);
  office.load(records);
  S.b=b;S.cfg={...DEF,...c};if(typeof S.cfg.klein==='boolean')S.cfg.klein=S.cfg.klein?'ja':'auto';ST=st}
 async function begin(first){await loadAll();start();if(first){toast('Wähle den Sync-Ordner und klicke auf „Synchronisieren“, um die Daten deines Partners zu holen.')}}
-function start(){$('#lock').hidden=true;$('#app').hidden=false;arm();$('#menuToggle').hidden=false;tab('buch');scheduleSync()}
+function start(){$('#lock').hidden=true;$('#app').hidden=false;arm();$('#menuToggle').hidden=false;tab('buch');scheduleSync();businessOS.start()}
 async function saveB(b){const{files,...x}=b;const r=await savedChange(wa.save({...x,id:b.id||''}));b.id=r.id;b.serie=r.serie;return b}
-async function lockNow(){office.clear();if ($('#sfPrompt').open) $('#sfPrompt').close('cancel');clearTimeout(idle);try{await wa.lock()}catch(_){}S.b=[];showUnlock(ST.user)}
+async function lockNow(){businessOS.clear();office.clear();if ($('#sfPrompt').open) $('#sfPrompt').close('cancel');clearTimeout(idle);try{await wa.lock()}catch(_){}S.b=[];showUnlock(ST.user)}
 function arm(){clearTimeout(idle);idle=setTimeout(lockNow,15*60*1000)}
 ['click','keydown','mousemove'].forEach(ev=>addEventListener(ev,()=>{if(!$('#app').hidden)arm()},{passive:true}));
 
@@ -333,7 +334,7 @@ async function changeVault(action){
  buttons.forEach(button=>button.disabled=true);
  try{
   const mode=await action();
-  ST=await wa.state();
+  businessOS.clear();ST=await wa.state();
   clearTimeout(idle);
   office.clear();
   S={cfg:{...DEF},b:[]};

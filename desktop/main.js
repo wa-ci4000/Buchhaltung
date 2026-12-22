@@ -104,6 +104,7 @@ handle('excelOpen', async () => {
 });
 handle('excelImport', rows => store.importRows(rows));
 handle('officeList',()=>store.officeList());
+handle('business',a=>store.business(a));
 handle('officeSave',a=>store.officeSave(a));
 handle('officePrint',async a=>{
   store.need();

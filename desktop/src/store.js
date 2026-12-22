@@ -13,6 +13,9 @@ const uuid = () => crypto.randomUUID();
 const enc = (key, buf) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv); const ct = Buffer.concat([c.update(buf), c.final()]); return Buffer.concat([iv, c.getAuthTag(), ct]); };
 const dec = (key, buf) => { const d = crypto.createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12)); d.setAuthTag(buf.subarray(12, 28)); return Buffer.concat([d.update(buf.subarray(28)), d.final()]); };
 const kdf = (pass, salt) => crypto.scryptSync(String(pass), salt, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
+const businessOperation=require('./business');
+const core=require('../renderer/business-core');
+const dot=require('../renderer/dot');
 const MAX_FILE = 25 * 1024 * 1024;
 
 const SCHEMA = `
@@ -49,6 +52,31 @@ class Store {
     this.vault = this._rj('vault.json'); this.local = this._rj('local.json') || {};
   }
   static async open(dir) { return new Store(dir, await sqlLib()); }
+  static async restoreBackup(archive,dest,pass){
+    const bundle=JSON.parse(fs.readFileSync(archive,'utf8'));
+    if(bundle.v!==1)throw Error('Unbekanntes Backupformat.');
+    const bytes=value=>Buffer.from(value,'base64');
+    const key=dec(kdf(pass,bytes(bundle.salt)),bytes(bundle.wrapped));
+    const vault=JSON.parse(dec(key,bytes(bundle.meta)).toString('utf8'));
+    if(vault.salt!==bundle.salt||vault.wrapped!==bundle.wrapped)throw Error('Ungültige Tresordaten.');
+    const SQL=await sqlLib(),database=bytes(bundle.database),db=new SQL.Database(dec(key,database));
+    try{
+      if(db.exec('PRAGMA integrity_check')[0].values[0][0]!=='ok')throw Error('Datenbank beschädigt.');
+      const ids=db.exec('SELECT id FROM anhaenge WHERE deleted=0')[0]?.values||[];
+      fs.mkdirSync(dest,{mode:0o700});
+      try{
+        const save=(file,data)=>fs.writeFileSync(path.join(dest,file),data,{mode:0o600,flag:'wx'});
+        fs.mkdirSync(path.join(dest,'files'),{mode:0o700});
+        for(const [id] of ids){
+          if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Ungültige Anhang-ID.');
+          const data=fs.readFileSync(path.join(path.dirname(archive),id+'.bin.bak'));
+          dec(key,data);save('files/'+id+'.bin',data);
+        }
+        save('data.db.enc',database);
+        save('vault.json',JSON.stringify({...vault,deviceId:uuid()}));
+      }catch(e){fs.rmSync(dest,{recursive:true,force:true});throw e}
+    }finally{db.close();key.fill(0)}
+  }
   static async profiles(root) {
     const base=await Store.open(root);
     const catalog=base._rj('profiles.json') || {active:'default', items:[{id:'default',name:'Standardtresor'}]};
@@ -75,7 +103,7 @@ class Store {
   _rj(f) { try { return JSON.parse(fs.readFileSync(path.join(this.dir, f), 'utf8')); } catch (error) { if (error.code === 'ENOENT') return null; throw new Error('Datei kann nicht gelesen werden: ' + f, { cause: error }); } }
   _atomic(p, data) { const t = p + '.tmp'; fs.writeFileSync(t, data); fs.renameSync(t, p); }
   _wj(f, o) { this._atomic(path.join(this.dir, f), JSON.stringify(o, null, 1)); }
-  state() { return { hasVault: !!this.vault, unlocked: !!this.key, user: this.vault?.user || '', hasSftpPassword: !!(this.key && this.local.sftpPassword), sftp: this.local.sftp || null, syncDir: this.local.syncDir || '', lastSync: this.local.lastSync || 0, dataDir: this.dir }; }
+  state() { return { hasVault: !!this.vault, unlocked: !!this.key, user: this.vault?.user || '', hasSftpPassword: !!(this.key && this.local.sftpPassword), sftp: this.local.sftp || null, syncDir: this.local.syncDir || '', lastBackup:this.local.lastBackup||0,lastSync: this.local.lastSync || 0, dataDir: this.dir }; }
   need() { if (!this.key) throw new Error('Gesperrt'); }
 
   /* ---- Tresor ---- */
@@ -154,13 +182,17 @@ class Store {
     const betrag = Math.round(Number(b.betrag) * 100) / 100, ust = Number(b.ust);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(b.datum) || !Number.isFinite(Date.parse(b.datum + 'T00:00:00Z')) || new Date(b.datum + 'T00:00:00Z').toISOString().slice(0, 10) !== b.datum || !['E', 'A'].includes(b.typ) || !Number.isFinite(betrag) || !(betrag > 0) || ![0, 7, 19].includes(ust) || !/^\d{3,8}$/.test(String(b.konto)) || !String(b.posten || '').trim() || !['', 'monatlich', 'jährlich'].includes(b.wdh || ''))
       throw new Error('Ungültige Buchungsdaten.');
+    if(b.id&&this.linked(b.id))throw Error('Zugeordnete Zahlung kann nicht überschrieben werden.');
     const id = b.id || uuid(), serie = b.wdh ? (b.serie || id) : null;
     this.run(`INSERT OR REPLACE INTO buchungen(${COLS.buchungen.join(',')}) VALUES(${COLS.buchungen.map(() => '?').join(',')})`,
       [id, b.datum, b.typ, betrag, ust, String(b.konto), String(b.posten).trim().slice(0, 120), String(b.beleg || '').slice(0, 60), b.wdh || '', serie, b.auto ? 1 : 0, String(b.nachweis || '').slice(0, 255), Date.now(), this.me(), 0]);
+    this.audit('Buchung gespeichert',id+' · '+b.posten+' · '+betrag.toFixed(2)+' €');
     return { id, serie };
   }
   del(id) {
     this.need(); const t = Date.now();
+    if(this.linked(id))throw Error('Zugeordnete Zahlung kann nicht gelöscht werden.');
+    this.audit('Buchung gelöscht',id);
     this.run('UPDATE buchungen SET deleted=1,updated_at=?,updated_by=? WHERE id=?', [t, this.me(), id]);
     this.run('UPDATE anhaenge SET deleted=1,updated_at=?,updated_by=? WHERE buchung_id=?', [t, this.me(), id]);
     this.persist();
@@ -173,7 +205,7 @@ class Store {
     const id = uuid(), nm = path.basename(String(name || 'datei')).replace(/[\x00-\x1f\\/]/g, '_').slice(0, 255) || 'datei';
     fs.writeFileSync(path.join(this.dir, 'files', id + '.bin'), enc(this.key, buf));
     this.run(`INSERT INTO anhaenge(${COLS.anhaenge.join(',')}) VALUES(?,?,?,?,?,?,?,0)`, [id, buchungId, nm, String(mime || '').slice(0, 100), buf.length, Date.now(), this.me()]);
-    this.persist(); return { id, name: nm, mime: mime || '', size: buf.length };
+    this.audit('Anhang hinzugefügt',nm);this.persist(); return { id, name: nm, mime: mime || '', size: buf.length };
   }
   getFile(id) {
     this.need(); const r = this.all('SELECT * FROM anhaenge WHERE id=? AND deleted=0', [id])[0]; if (!r) throw new Error('Anhang nicht gefunden.');
@@ -181,24 +213,48 @@ class Store {
     if (!fs.existsSync(f)) throw new Error('Die Datei ist auf diesem Gerät noch nicht vorhanden – bitte zuerst synchronisieren.');
     return { name: r.filename, mime: r.mime, data: dec(this.key, fs.readFileSync(f)) };
   }
-  delFile(id) { this.need(); this.run('UPDATE anhaenge SET deleted=1,updated_at=?,updated_by=? WHERE id=?', [Date.now(), this.me(), id]); this.persist(); }
+  delFile(id) { this.need(); this.audit('Anhang gelöscht',id); this.run('UPDATE anhaenge SET deleted=1,updated_at=?,updated_by=? WHERE id=?', [Date.now(), this.me(), id]); this.persist(); }
   officeList(includeDeleted=false) {
     this.need();
     return this.all("SELECT k,v,updated_at FROM settings WHERE k LIKE 'office:%'").map(r=>({
       ...JSON.parse(r.v),id:r.k.slice(7),revision:r.updated_at
     })).filter(r=>includeDeleted||!r.deleted);
   }
-  officeSave(a) {
+  audit(action,subject) {
+    const time=Date.now();
+    this.run('INSERT INTO settings(k,v,updated_at,updated_by) VALUES(?,?,?,?)',
+      ['audit:'+uuid(),JSON.stringify({time,user:this.vault.user,action,subject:String(subject||'')}),time,this.me()]);
+  }
+  businessRows(){
+    this.need();
+    return this.all("SELECT v FROM settings WHERE k LIKE 'biz:%' ORDER BY updated_at DESC").map(r=>JSON.parse(r.v));
+  }
+  linked(id){return this.businessRows().some(e=>e.type==='payment'&&e.bookingIds.includes(id))}
+  business(a){
+    this.need();
+    if(a.type==='read')return {events:this.businessRows(),audit:this.all("SELECT v FROM settings WHERE k LIKE 'audit:%' ORDER BY updated_at DESC").map(r=>JSON.parse(r.v))};
+    const original=this.db.export();
+    try{
+      const changed=businessOperation(this,a,core,dot,uuid);
+      if(changed)this.persist();
+      return changed;
+    }catch(error){
+      this.db.close();this.db=new this.SQL.Database(original);throw error;
+    }
+  }
+  officeSave(a,generatedId) {
     this.need();
     const kind=a.kind;
     if (!['task','quote','invoice','customer','project','idea','service','catalogItem','invoiceTemplate'].includes(kind)) throw new Error('Unbekannter Eintrag.');
-    const id=a.id || uuid(), k='office:'+id;
+    const id=generatedId || a.id || uuid(), k='office:'+id;
     const prev=this.all('SELECT v,updated_at FROM settings WHERE k=?',[k])[0];
     if (a.id && (!prev || prev.updated_at!==a.revision)) throw new Error('Eintrag wurde geändert. Bitte schließen und erneut öffnen.');
     const old=prev && JSON.parse(prev.v);
     if (old && old.kind!==kind && !(old.kind==='service' && kind==='catalogItem' && a.action==='convertService')) throw new Error('Eintragstyp geändert.');
     let data;
     if(old?.deleted)throw new Error('Angebot wurde bereits gelöscht.');
+    if(kind==='quote'&&a.action==='delete'&&this.businessRows().some(e=>e.type==='series'&&e.source===id))throw Error('Angenommene Angebote bleiben für die Abrechnung erhalten.');
+    if(kind==='invoice'&&a.action==='paid'&&this.businessRows().some(e=>(e.type!=="notice"&&e.source===id)||e.parts?.some(p=>p.id===id)))throw Error('Bitte die Zahlungsübersicht verwenden.');
     if(a.action==='delete'){
       if(!['quote','service','catalogItem','invoiceTemplate'].includes(kind)||!old)throw new Error('Dieser Eintrag kann nicht gelöscht werden.');
       data={kind,number:old.number,deleted:true,...(kind==='catalogItem'?{sortOrder:Number.isSafeInteger(old.sortOrder)?old.sortOrder:0}:{})};
@@ -257,11 +313,13 @@ class Store {
     }
     const revision=Math.max(Date.now(),(prev?.updated_at||0)+1);
     this.run('INSERT OR REPLACE INTO settings(k,v,updated_at,updated_by) VALUES(?,?,?,?)',[k,JSON.stringify(data),revision,this.me()]);
-    this.persist(); return {...data,id,revision};
+    this.audit((generatedId?'Automatisch erstellt':a.action|| (old?'Bearbeitet':'Erstellt'))+' · '+kind,data.number||data.title||id);
+    if(!generatedId)this.persist();
+    return {...data,id,revision};
   }
   /* ---- Einstellungen (gemeinsam) ---- */
   cfgGet() { this.need(); const r = this.all("SELECT v FROM settings WHERE k='cfg'")[0]; try { return r ? JSON.parse(r.v) : {}; } catch { return {}; } }
-  cfgSet(o) { this.need(); this.run("INSERT OR REPLACE INTO settings(k,v,updated_at,updated_by) VALUES('cfg',?,?,?)", [JSON.stringify(o), Date.now(), this.me()]); this.persist(); }
+  cfgSet(o) { this.need();this.audit('Einstellungen geändert',Object.keys(o).join(', ')); this.run("INSERT OR REPLACE INTO settings(k,v,updated_at,updated_by) VALUES('cfg',?,?,?)", [JSON.stringify(o), Date.now(), this.me()]); this.persist(); }
 
   /* ---- Abgleich über gemeinsamen Ordner ---- */
   setSyncDir(d) { this.local.syncDir = d; this._wj('local.json', this.local); }
@@ -270,14 +328,39 @@ class Store {
     for (const r of rows || []) {
       if (!r || r[pk] == null) continue;
       const l = this.all(`SELECT * FROM ${t} WHERE ${pk}=?`, [r[pk]])[0];
-      const newer = !l || r.updated_at > l.updated_at || (r.updated_at === l.updated_at && String(r.updated_by) > String(l.updated_by));
+      let newer = !l || r.updated_at > l.updated_at || (r.updated_at === l.updated_at && String(r.updated_by) > String(l.updated_by));
+      // Zwei Geräte können denselben Monats- oder Schulentwurf offline erzeugen.
+      if(l&&t==='settings'&&/^office:(month|school|initial)-/.test(r.k)){
+        const current=JSON.parse(l.v),incoming=JSON.parse(r.v);
+        if(!!current.final!==!!incoming.final)newer=!!incoming.final;
+        else if(current.final&&incoming.final&&current.number!==incoming.number){
+          st.fehler.push('Doppelt ausgestellt: '+current.number+' / '+incoming.number+' – bitte manuell prüfen.');
+          continue;
+        }
+      }
       if (!newer) continue;
       this.run(`INSERT OR REPLACE INTO ${t}(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`, cols.map(c => r[c] ?? null));
       if (t === 'buchungen') { if (!l && !r.deleted) st.neu++; else if (l && r.deleted && !l.deleted) st.geloescht++; else if (l && !r.deleted) st.geaendert++; }
     }
   }
   verifyEncrypted(bytes) { this.need(); dec(this.key, bytes); }
-  markSynced() { this.local.lastSync = Date.now(); this._wj('local.json',this.local); }
+  backup(stage){
+    this.need();
+    const name='backup-'+Date.now()+'-'+uuid()+'.wabak';
+    // The existing passphrase-wrapped key is needed to recover a lost device.
+    const {salt,wrapped}=this.vault;
+    const bundle={v:1,salt,wrapped,meta:enc(this.key,Buffer.from(JSON.stringify(this.vault))).toString('base64'),
+      database:fs.readFileSync(path.join(this.dir,'data.db.enc')).toString('base64')};
+    for(const {id} of this.all('SELECT id FROM anhaenge WHERE deleted=0')){
+      if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Ungültige Anhang-ID.');
+      const file=path.join(this.dir,'files',id+'.bin');
+      if(!fs.existsSync(file))throw Error('Sicherung unvollständig. Anhang fehlt.');
+      this.verifyEncrypted(fs.readFileSync(file));
+    }
+    fs.writeFileSync(path.join(stage,name),Buffer.from(JSON.stringify(bundle)));
+    return name;
+  }
+  markSynced(backup=false) { if(backup)this.local.lastBackup=Date.now(); this.local.lastSync = Date.now(); this._wj('local.json',this.local); }
   _credentialScope(config) {
     return JSON.stringify(['sftp-password-v1',this.me(),config?.host,config?.port,config?.user,config?.auth]);
   }

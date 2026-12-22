@@ -1,8 +1,6 @@
-name: Buchhaltung prüfen
+name: WA-Ci Business OS
 on:
   push:
-    branches: [main, fix/buchhaltung-1.2.11]
-    paths: ['desktop/**', 'android/**', '.github/workflows/verify.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,9 +46,9 @@ jobs:
         include:
           - os: windows-2022
             target: --win nsis --x64
-          - os: macos-15
+          - os: macos-latest
             target: --mac dmg --arm64
-          - os: macos-15
+          - os: macos-latest
             target: --mac dmg --x64
     runs-on: ${{ matrix.os }}
     defaults:

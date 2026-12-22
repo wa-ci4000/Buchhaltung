@@ -40,8 +40,9 @@ const wa=(()=>{
        await transfer('download',stage,cfg||null,pw,key,s.vault.tresorId,s.me(),s.local.syncDir||'');
        for(const n of mobile.fs.readdirSync(stage+'/files'))s.verifyEncrypted(mobile.fs.readFileSync(stage+'/files/'+n));
        const result=s.sync(stage,false);
+       if(cfg)s.backup(stage);
        await transfer('upload',stage,cfg||null,pw,key,s.vault.tresorId,s.me(),s.local.syncDir||'');
-       s.markSynced();if(cfg?.auth==='password'&&remember)s.rememberSftpPassword(pw);
+       s.markSynced(!!cfg);if(cfg?.auth==='password'&&remember)s.rememberSftpPassword(pw);
        return result;
      } finally{call('clean',stage)}
    } finally{busy=false}
@@ -49,6 +50,7 @@ const wa=(()=>{
  return {state,sync,checkForUpdates:async()=>call('checkForUpdates'),installUpdate:async a=>call('installUpdate',a.url),getAppVersion:async()=>call('getAppVersion'),profiles:async()=>(await catalog).list(),
   switchProfile:async a=>{if(busy)throw Error('Abgleich läuft.');const p=await catalog;ready=Promise.resolve(p.select(a.id,a.name));return true},
   factoryReset:async a=>{if(busy||(await ready).key||a.confirm!=='ZURÜCKSETZEN')throw Error('Zurücksetzen nicht bestätigt oder Tresor noch geöffnet.');call('resetVault');catalog=Store.profiles('vault');ready=catalog.then(p=>p.current);await ready;return true},
+  business:async a=>(await ready).business(a),
   officeList:async()=>(await ready).officeList(),officeSave:async a=>(await ready).officeSave(a),
   officePrint:async a=>{(await ready).need();return call('printOffice',a.name,a.html)},
   create:async a=>{const s=await ready;s.create(a.user,a.pass);return state()},

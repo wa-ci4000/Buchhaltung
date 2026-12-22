@@ -2,11 +2,11 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
-<script src="theme.js"></script><link rel="icon" href="app-icon.svg">
-<title>WA-Ci Unternehmensverwaltung</title>
+<script src="theme.js"></script><link rel="stylesheet" href="business.css"><link rel="icon" href="app-icon.svg">
+<title>WA-Ci Business OS</title>
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="mast"><div class="identity"><button id="menuToggle" class="btn" hidden aria-label="Navigation öffnen" aria-controls="sideMenu">☰</button><img src="app-icon.svg" alt="" width="36" height="36"><strong>WA-Ci</strong><span>Unternehmensverwaltung</span></div>
+<header class="mast"><div class="identity"><button id="menuToggle" class="btn" hidden aria-label="Navigation öffnen" aria-controls="sideMenu">☰</button><img src="app-icon.svg" alt="" width="36" height="36"><strong>WA-Ci</strong><span>Business OS</span></div>
 <label class="appearance" aria-label="Darstellung"><span aria-hidden="true">◐</span><select id="appearance"><option value="system">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label></header>
 <div id="lock"></div><dialog id="vaultDialog"><h2>Tresore auf diesem Gerät</h2><label>Tresor<select id="vaultChoices"></select></label><button class="btn" id="vaultSelect">Tresor öffnen</button><label>Name für neuen Tresor<input maxlength="60" id="vaultName"></label><button class="btn" id="vaultCreate">Tresor hinzufügen</button><button class="btn" id="vaultJoin">Einladung für neuen Tresor annehmen</button><details><summary>Werkseinstellungen</summary><p>Alle Tresore, Anhänge und Einstellungen auf diesem Gerät werden gelöscht. Synchronisierte Kopien auf dem Server bleiben erhalten. Zur Bestätigung ZURÜCKSETZEN eingeben.</p><input aria-label="Bestätigung" id="resetWord"><button class="btn" id="vaultReset">Alle lokalen Daten löschen</button></details><p role="alert" id="vaultError"></p><button class="btn" data-close>Schließen</button></dialog>
 <div id="app" hidden>
@@ -16,8 +16,16 @@
   <div class="big"><div><span id="lU"></span><b id="hU" class="ein"></b></div><div><span id="lA"></span><b id="hA" class="aus"></b></div><div><span id="lG"></span><b id="hG"></b></div></div>
  </div></div>
  <main>
- <dialog id="sideMenu" aria-label="Navigation"><button id="menuClose" class="btn">Schließen</button><nav id="nav"><button data-t="buch" class="on">Buchhaltung</button><button data-t="tasks">To-Do-Liste</button><button data-t="ideas">Ideensammlung</button><button data-t="quotes">Angebote</button><button data-t="invoices">Rechnungen</button><button data-t="catalog">Leistungskatalog</button><button data-t="dotCatalog">SchulDOT</button><button data-t="compare">Dokumente vergleichen</button><button data-t="clients">Kunden</button><button data-t="projects">Projektakten</button><button data-t="monitor">Wiedervorlage</button><button data-t="aus">Auswertung</button><button data-t="dat">DATEV-Export</button><button data-t="set">Einstellungen</button></nav></dialog>
+ <dialog id="sideMenu" aria-label="Navigation"><button id="menuClose" class="btn">Schließen</button><nav id="nav"><button data-t="cockpit">Business OS · Übersicht</button><button data-t="receivables">Zahlungen &amp; Mahnungen</button><button data-t="schools">Schulen &amp; Lizenzen</button><button data-t="copilot">WA-Ci Copilot · Offline</button><button data-t="journal">Protokoll &amp; Backup</button><button data-t="buch" class="on">Buchhaltung</button><button data-t="tasks">To-Do-Liste</button><button data-t="ideas">Ideensammlung</button><button data-t="quotes">Angebote</button><button data-t="invoices">Rechnungen</button><button data-t="catalog">Leistungskatalog</button><button data-t="dotCatalog">SchulDOT</button><button data-t="compare">Dokumente vergleichen</button><button data-t="clients">Kunden</button><button data-t="projects">Projektakten</button><button data-t="monitor">Wiedervorlage</button><button data-t="aus">Auswertung</button><button data-t="dat">DATEV-Export</button><button data-t="set">Einstellungen</button></nav></dialog>
 
+ <section class="os" id="cockpit"></section>
+ <section class="os" id="receivables"></section>
+ <section class="os" id="schools"></section>
+ <section class="os" id="journal"></section>
+ <section class="os" id="copilot"><h2>WA-Ci Copilot</h2><p class="note">Lokale Suche und Auswertung · ohne Netzwerk oder Cloud. Nur lesend, keine Übermittlung deiner Fragen.</p>
+ <form id="osAsk" class="bar"><label>Frage zum geöffneten Tresor<input name="question" required maxlength="300" placeholder="Welche Rechnungen sind überfällig?"></label><button class="btn p">Auswerten</button></form>
+ <div id="osQuestions" class="bar"></div><div class="card" id="osAnswer" aria-live="polite"></div></section>
+ <dialog id="osDialog" class="os"><form id="osForm"></form></dialog>
  <section id="buch" class="on">
   <div class="bar"><button class="btn p" id="neu">+ Neue Buchung</button><button class="btn" id="excelImport">Excel importieren</button><button class="btn" id="fort">Wiederkehrende fortschreiben</button>
    <div><label for="q">Suche</label><input id="q" placeholder="Posten, Beleg …"></div>
@@ -46,7 +54,7 @@
   <p class="note">Preisstand 22.12.2026 · schuldot.de/preise.html · Die Auswahl gilt für diese Sitzung und ändert den eigenen Katalog nicht.</p>
   <div class="bar"><label>Module suchen<input id="dotSearch" type="search" placeholder="Name oder Funktion"></label>
     <label class="remember"><input type="checkbox" id="dotOnly">Nur Auswahl</label><span id="dotFound" class="note"></span></div>
-  <div id="dotRows"></div>
+  <div class="card" id="dotOptimize"></div><div id="dotRows"></div>
 </section>
 <section id="compare"><h2>Dokumente vergleichen</h2><div class="bar"><label>Dokument<select id="comparePicker"></select></label><button id="compareAdd" class="btn">Tab hinzufügen</button></div><p id="compareEmpty">Wähle ein Dokument, um es als Vergleichstab zu öffnen.</p><div id="comparePanels" class="comparePanels"></div></section>
  <section id="clients"><h2>Kunden</h2><button id="newClient" class="btn p">Kunde anlegen</button><div id="clientsList"></div></section>
@@ -141,6 +149,6 @@
 <dialog id="docPreview" aria-label="Dokumentvorschau"><label id="zoomTools">Ansicht <select id="paperZoom"><option value="fit">An Breite anpassen</option><option value=".5">50 %</option><option value=".75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label><div id="paperViewport" tabindex="0" aria-label="Dokument"><div id="paper"></div></div><div class="bar"><button class="btn p" id="docPrint">PDF / Drucken</button><button type="button" class="btn" data-close>Schließen</button></div><p class="err" role="alert"></p></dialog>
 <div id="toast"></div>
 <script src="booking.js"></script><script src="catalog.js"></script><script src="excel.js"></script>
-<script src="receipt.js"></script><script src="dot.js"></script><script src="office.js"></script>
-<script src="app.js"></script>
+<script src="receipt.js"></script><script src="business-core.js"></script><script src="dot.js"></script><script src="office.js"></script>
+<script src="business-ui.js"></script><script src="app.js"></script>
 </body></html>
