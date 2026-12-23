@@ -119,7 +119,7 @@ jobs:
           path: desktop/dist/*.dmg
           if-no-files-found: error
   windows-feed:
-    if: github.event.before == '2289cdc9048546f9d54ee4bbc47b4c6fea0d54da'
+    if: github.event.before == 'cbe9c8183df0c22f2bd1d53092be903c3161c84e'
     runs-on: windows-2022
     defaults:
       run:
@@ -143,7 +143,7 @@ jobs:
           $env:EXPECT_VERSION='2.0.2'
           npx --no-install electron test/windows-feed.cjs
   release:
-    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == '2289cdc9048546f9d54ee4bbc47b4c6fea0d54da' && github.event.head_commit.message == 'Release v2.0.3 mit DOT-Angeboten und direkter Updateprüfung'
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'cbe9c8183df0c22f2bd1d53092be903c3161c84e' && github.event.head_commit.message == 'Release 2.0.3 mit Windows-Versionsprüfung im nativen Updater'
     needs: [tests, desktop, android, windows-feed]
     runs-on: ubuntu-latest
     permissions:
