@@ -5,7 +5,7 @@ const {GitHubProvider}=require('electron-updater/out/providers/GitHubProvider');
 const {version,build}=require('../package.json');
 
 async function check(){
-  const provider=new GitHubProvider(build.publish[0],{allowPrerelease:false,currentVersion:'1.2.10'},{platform:'win32'});
+  const provider=new GitHubProvider(build.publish[0],{allowPrerelease:false,currentVersion:'2.0.1'},{platform:'win32'});
   // Use Node's fetch instead of Electron's network transport on the Linux CI runner.
   provider.executor={request:async({protocol,hostname,path,headers})=>{
     const url=new URL(path,protocol+'//'+hostname);

@@ -37,17 +37,17 @@ jobs:
       - name: Unsignierte Release-APK prüfen
         run: |
           set -euo pipefail
-          apk=WA-Ci-Buchhaltung-2.0.1-unsigned.apk
+          apk=WA-Ci-Buchhaltung-2.0.2-unsigned.apk
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
           unzip -tq "$apk"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/package-info"
-          grep "^package: name='de.waci.buchhaltung'.*versionName='2.0.1'" "$RUNNER_TEMP/package-info"
+          grep "^package: name='de.waci.buchhaltung'.*versionName='2.0.2'" "$RUNNER_TEMP/package-info"
           if "$bt/apksigner" verify "$apk"; then echo 'Unerwartet signierte APK'; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: Android-Unsigned
-          path: WA-Ci-Buchhaltung-2.0.1-unsigned.apk
+          path: WA-Ci-Buchhaltung-2.0.2-unsigned.apk
           if-no-files-found: error
   desktop:
     runs-on: windows-2022
@@ -118,33 +118,44 @@ jobs:
           name: Mac-${{ strategy.job-index }}
           path: desktop/dist/*.dmg
           if-no-files-found: error
-  android-download:
-    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
-    needs: [tests, android]
+  release:
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == '32c2eb9e146444564f229b632901a35f1867ffce' && github.event.head_commit.message == 'Release v2.0.2 mit einheitlichem SchulDOT-PDF'
+    needs: [tests, desktop, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Android-Unsigned
-      - name: Unsigned APK separat bereitstellen
+          path: packages
+      - name: Updater-Release erstellen
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          apk=WA-Ci-Buchhaltung-2.0.1-unsigned.apk
-          test "$(gh api "repos/$GH_REPO/releases/tags/v2.0.1" --jq .target_commitish)" = dcf3381e62959031a1bf27e657b8190ffcca389d
-          gh release upload v2.0.1 "$apk"
-          gh release view v2.0.1 --json body --jq .body > notes.md
-          sed -i '/^Für Android liegt in diesem Release/d' notes.md
-          echo 'Android: Die APK ist unsigniert. Vor der Installation selbst signieren. Für bestehende Installationen ist der bisherige Signierschlüssel erforderlich.' >> notes.md
-          gh release edit v2.0.1 --notes-file notes.md
-          curl -fsSL "https://github.com/$GH_REPO/releases/download/v2.0.1/$apk" -o check.apk
-          cmp "$apk" check.apk
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v2.0.1
+          mkdir release
+          base=WA-Ci-Buchhaltung-Setup-2.0.2.exe
+          cp packages/Buchhaltung-Windows/*Setup*.exe "release/$base"
+          cp packages/Buchhaltung-Windows/*Setup*.exe.blockmap "release/$base.blockmap"
+          cp packages/Android-Unsigned/WA-Ci-Buchhaltung-2.0.2-unsigned.apk release/
+          sum=$(openssl dgst -sha512 -binary "release/$base" | openssl base64 -A)
+          size=$(stat -c %s "release/$base")
+          cat > release/latest.yml <<END
+          version: 2.0.2
+          files:
+            - url: $base
+              sha512: $sum
+              size: $size
+          path: $base
+          sha512: $sum
+          releaseDate: '$(date -u +%FT%T.000Z)'
+          END
+          gh release create v2.0.2 --draft --target "$GITHUB_SHA" --title 'WA-Ci Business OS 2.0.2' --notes 'Der SchulDOT-Leistungskatalog verwendet jetzt die Kopfzeile, Fußzeile und das Layout der Kurzfassung. Modulauswahl und Preisberechnung bleiben separat. Windows über den integrierten Updater aktualisieren. Die Android-APK ist unsigniert und muss vor der Installation signiert werden.' release/*
+          gh release edit v2.0.2 --draft=false --latest
   update-check:
-    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
+    needs: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -163,8 +174,7 @@ jobs:
           done
           exit 1
   mac-downloads:
-    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
-    needs: [tests, macos]
+    needs: [release, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -178,6 +188,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cp Mac-0/*.dmg WA-Ci-Buchhaltung-2.0.1-arm64.dmg
-          cp Mac-1/*.dmg WA-Ci-Buchhaltung-2.0.1-x64.dmg
-          gh release upload v2.0.1 WA-Ci-Buchhaltung-2.0.1-*.dmg
+          cp Mac-0/*.dmg WA-Ci-Buchhaltung-2.0.2-arm64.dmg
+          cp Mac-1/*.dmg WA-Ci-Buchhaltung-2.0.2-x64.dmg
+          gh release upload v2.0.2 WA-Ci-Buchhaltung-2.0.2-*.dmg
