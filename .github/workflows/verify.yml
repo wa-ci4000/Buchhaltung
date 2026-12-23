@@ -39,6 +39,32 @@ jobs:
           name: Buchhaltung-Android-Debug
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Release-APK bauen
+        if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == '9bd6ded215a6ec7a59c3b9b4e865dc4b6e55c9b4' && github.event.head_commit.message == 'WA-Ci Business OS 2.0.1 als stabiles Updater-Release veröffentlichen'
+        run: gradle -p android assembleRelease
+      - name: Bestehende Android-Signatur verwenden
+        if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == '9bd6ded215a6ec7a59c3b9b4e865dc4b6e55c9b4' && github.event.head_commit.message == 'WA-Ci Business OS 2.0.1 als stabiles Updater-Release veröffentlichen'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KS" || -z "$PW" ]]; then
+            echo "::warning::Android-Signierschlüssel oder Passwort fehlt. Keine Debug-APK im Release."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/wa-ci.p12"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s' "$KS" | base64 -d > "$key"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" sign --ks "$key" --ks-pass env:PW --out WA-Ci-Buchhaltung.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$bt/apksigner" verify --verbose --print-certs WA-Ci-Buchhaltung.apk
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('WA-Ci-Buchhaltung.apk') != ''
+        with:
+          name: Buchhaltung-Android-Release
+          path: WA-Ci-Buchhaltung.apk
   desktop:
     strategy:
       fail-fast: false
@@ -89,5 +115,72 @@ jobs:
           name: Buchhaltung-${{ matrix.os }}-${{ strategy.job-index }}
           path: |
             desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
             desktop/dist/*.dmg
           if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == '9bd6ded215a6ec7a59c3b9b4e865dc4b6e55c9b4' && github.event.head_commit.message == 'WA-Ci Business OS 2.0.1 als stabiles Updater-Release veröffentlichen'
+    needs: [tests, android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - name: Stabiles Release mit Windows-Updateindex
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v1.2.10
+          mkdir release
+          base=WA-Ci-Buchhaltung-Setup-2.0.1.exe
+          cp packages/Buchhaltung-windows-2022-0/*Setup*.exe "release/$base"
+          cp packages/Buchhaltung-windows-2022-0/*Setup*.exe.blockmap "release/$base.blockmap"
+          cp packages/Buchhaltung-macos-15-intel-1/*.dmg release/WA-Ci-Buchhaltung-2.0.1-arm64.dmg
+          cp packages/Buchhaltung-macos-15-intel-2/*.dmg release/WA-Ci-Buchhaltung-2.0.1-x64.dmg
+          cat > notes.md <<'END'
+          WA-Ci Business OS mit SchulDOT, variablen Preisen, Schulverwaltung, Vertragsfristen, Monatsentwürfen, Zahlungen, Mahnwesen, SFTP-Sicherungen und lokalem Copilot.
+
+          Vor dem Update den Tresor sichern und alle Geräte gemeinsam aktualisieren. Windows über die installierte Version oder Setup aktualisieren. macOS manuell über das passende DMG installieren (lokal signiert, nicht notarisiert).
+          END
+          if test -f packages/Buchhaltung-Android-Release/WA-Ci-Buchhaltung.apk; then
+            cp packages/Buchhaltung-Android-Release/WA-Ci-Buchhaltung.apk release/
+          else
+            echo 'Für Android liegt in diesem Release keine signierte APK vor.' >> notes.md
+          fi
+          sum=$(openssl dgst -sha512 -binary "release/$base" | openssl base64 -A)
+          size=$(stat -c %s "release/$base")
+          cat > release/latest.yml <<END
+          version: 2.0.1
+          files:
+            - url: $base
+              sha512: $sum
+              size: $size
+          path: $base
+          sha512: $sum
+          releaseDate: '$(date -u +%FT%T.000Z)'
+          END
+          gh release create v2.0.1 --draft --target "$GITHUB_SHA" --title 'WA-Ci Business OS 2.0.1' --notes-file notes.md release/*
+          gh release edit v2.0.1 --draft=false --latest
+  update-check:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --omit=dev --prefix desktop
+      - name: Öffentlichen Update-Feed und Setup prüfen
+        working-directory: desktop
+        run: |
+          for n in 1 2 3 4 5; do
+            if node test/live-update.cjs; then exit 0; fi
+            sleep 15
+          done
+          exit 1
