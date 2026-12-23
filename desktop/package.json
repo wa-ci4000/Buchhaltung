@@ -1,6 +1,6 @@
 {
   "name": "wa-ci-buchhaltung",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Buchhaltung WA-Ci GbR (offline, verschlüsselt, mit Abgleich für zwei Benutzer)",
   "main": "main.js",
   "author": "WA-Ci GbR",

@@ -519,7 +519,7 @@ const office=(()=>{
     const html='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>'+invoiceStyle+'</style></head><body>'+paper(preview)+'</body></html>';
     try{await wa.officePrint({name:preview.number,html})}catch(e){el('docPreview').querySelector('.err').textContent=e.message}
   };
-  return {load:r=>{records=r},render,schoolCatalog:(items,summary)=>catalogHtml(items,'short',summary),clear(){
+  return {load:r=>{records=r},render,dotQuote:data=>openDoc('quote',data),schoolCatalog:(items,summary)=>catalogHtml(items,'short',summary),clear(){
     records=[];editing=null;preview=null;comparison.clear();el('ideaForm').reset();el('ideaList').replaceChildren();el('clusterOptions').replaceChildren();
     for(const id of ['taskEditor','docEditor','docPreview','masterEditor','catalogEditor','templateEditor'])if(el(id).open)el(id).close();
     for(const id of ['taskList','quoteList','invoiceList','paper','positions','clientsList','projectsList','openList','followList','linkChoices','catalogList','templateList','catalogPicker','catalogPosition','comparePicker','comparePanels'])el(id).replaceChildren();

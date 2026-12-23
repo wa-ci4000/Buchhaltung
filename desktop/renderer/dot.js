@@ -98,7 +98,7 @@
   function refresh(){
     let result;
     try{result=calculate(selected(),size.valueAsNumber,design.checked)}
-    catch(e){el('dotOptimize').replaceChildren();el('dotTotal').textContent=e.message;el('dotBreakdown').textContent='';pdf.disabled=true;
+    catch(e){el('dotOptimize').replaceChildren();el('dotTotal').textContent=e.message;el('dotBreakdown').textContent='';pdf.disabled=el('dotQuote').disabled=true;
       for(const {price,r} of controls)price.textContent=tariff(r);
       return}
     const {items,count,percent,gross,annual,first}=result;
@@ -111,7 +111,7 @@
     el('dotTotal').textContent=money(annual)+' pro Schuljahr';
     el('dotBreakdown').textContent=items.length+' gewählt · '+count+' kostenpflichtig · '+money(gross)+' vor Rabatt · '+percent+' % Rabatt (−'+money(gross-annual)+')'+
       (design.checked?' · Erstes Jahr mit Design '+money(first):'');
-    pdf.disabled=!items.length;
+    pdf.disabled=el('dotQuote').disabled=!items.length;
     const best=businessCore.optimize(window.dotRates,selected(),size.valueAsNumber);
     const panel=el('dotOptimize');
     panel.textContent=best.saving?'Mit '+best.extra.join(', ')+' sinkt der Jahrespreis um '+money(best.saving)+' auf '+money(best.annual)+'. ':'Paketvergleich · Keine günstigere Erweiterung durch weitere Module.';
@@ -142,6 +142,27 @@
       (custom?' Mit einmalig 1.000,00 € für das individuelle Schul-Design beträgt der Preis im ersten Jahr '+money(first)+'.':'');
     return office.schoolCatalog(positions,{students,intro,note:'Modulpreise vor Mengenrabatt · Preisstand 22.12.2026 · schuldot.de/preise.html'});
   }
+  el('dotQuote').onclick=()=>{
+    const result=refresh();
+    if(!result?.items.length)return;
+    const students=size.valueAsNumber;
+    let gross=0,net=0;
+    const lines=result.items.map(r=>{
+      const price=r.base+r.per*students;
+      // Round the running total so that the quoted cents match the package price.
+      gross+=price;
+      const next=Math.round(gross*(100-result.percent)/100);
+      const cents=next-net;
+      net=next;
+      const exact=Math.round(price*(100-result.percent)/100)===cents;
+      return {label:'SchulDOT · '+r.name,description:r.description,
+        annotation:r.requires?tariff(r):(!exact?result.percent+' % Rabatt enthalten, Listenpreis '+money(price):r.per?tariff(r):''),
+        qty:1000,cents:exact?price:cents,discount:price&&exact?result.percent:0,tax:0,period:'year'};
+    });
+    if(design.checked)lines.push({label:'Individuelles Schul-Design',qty:1000,cents:100000,period:'once',tax:0});
+    office.dotQuote({lines,intro:'Gerne bieten wir Ihnen die ausgewählten SchulDOT-Module für '+students+' Schüler pro Schuljahr an.'+
+      (result.percent?' Der Mengenrabatt von '+result.percent+' % ist in den Modulpreisen berücksichtigt.':'')});
+  };
   pdf.onclick=async()=>{
     const result=refresh();
     if(!result?.items.length)return;
