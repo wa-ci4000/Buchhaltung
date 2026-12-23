@@ -132,22 +132,15 @@
   document.querySelectorAll('#dotCatalog [data-package]').forEach(b=>b.onclick=()=>select(b.dataset.package));
   search.oninput=el('dotOnly').onchange=filter;
   size.oninput=design.onchange=refresh;
-  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   function printHtml({items,count,percent,gross,annual,first},students,custom){
-    return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>SchulDOT – Leistungskatalog</title>
-      <style>@page{size:A4;margin:16mm 16mm 21mm}body{margin:0;color:#163145;font:10pt/1.4 Arial,sans-serif}
-      header{border-top:5pt solid #006c83;padding:14pt 0}h1{font-size:23pt;margin:0 0 4pt}
-      .price{background:#e5f4f4;padding:12pt;font-size:11pt}b{color:#006779}
-      article{display:grid;grid-template-columns:1fr 105pt;gap:12pt;padding:9pt 0;border-bottom:1px solid #d4dfe2;break-inside:avoid}
-      article div:last-child{text-align:right}small{display:block;color:#465e70;font-size:8.5pt;margin-top:3pt}
-      .invFoot{margin-top:14pt}</style></head><body>
-      <header><h1>SchulDOT · Leistungskatalog</h1>${students} Schüler · ${items.length} Module · ${count} kostenpflichtig</header>
-      <div class="price"><b>${money(annual)} pro Schuljahr</b><br>Modulpreise ${money(gross)} · Mengenrabatt ${percent} % (−${money(gross-annual)})
-      ${custom?'<br>Individuelles Schul-Design einmalig 1.000,00 € ohne Rabatt<br><b>Erstes Jahr '+money(first)+'</b>':''}</div>
-      <p>Jahrespreise vor Mengenrabatt · Preisstand 22.12.2026 · schuldot.de/preise.html</p>
-      ${items.map(r=>`<article><div><strong>${esc(r.name)}</strong><small>${esc(r.description)}</small></div>
-        <div><b>${r.requires?'Kostenlos':money(r.base+r.per*students)}</b>${r.per||r.requires&&r.requires!=='frei'?'<small>'+esc(tariff(r))+'</small>':''}</div></article>`).join('')}
-      <div class="invFoot" style="font:9pt Arial;color:#426070;text-align:center;padding:10pt 0">SchulDOT · WA-Ci GbR · schuldot.de</div></body></html>`;
+    const positions=items.map(r=>({line:{
+      label:r.name, cents:r.base+r.per*students, included:!!r.requires,
+      annotation:r.per||r.requires&&r.requires!=='frei'?tariff(r):''
+    }}));
+    const intro='für Ihre SchulDOT-Auswahl mit '+count+' kostenpflichtigen Modulen ergibt sich ein Jahrespreis von '+money(annual)+
+      ' nach '+percent+' % Mengenrabatt (−'+money(gross-annual)+' auf '+money(gross)+').'+
+      (custom?' Mit einmalig 1.000,00 € für das individuelle Schul-Design beträgt der Preis im ersten Jahr '+money(first)+'.':'');
+    return office.schoolCatalog(positions,{students,intro,note:'Modulpreise vor Mengenrabatt · Preisstand 22.12.2026 · schuldot.de/preise.html'});
   }
   pdf.onclick=async()=>{
     const result=refresh();

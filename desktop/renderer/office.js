@@ -117,7 +117,7 @@ const office=(()=>{
     if(!item.line.discount)return price;
     return '<del>'+price+'</del><span class="discountedAmount">'+catalogPrice(item,item.line.discount,'<br>')+'</span>';
   }
-  function catalogHtml(items,mode){
+  function catalogHtml(items,mode,school=null){
     const short=mode==='short';
     const ref=records.filter(x=>x.seller).sort((a,b)=>b.revision-a.revision)[0]||{};
     const seller=ref.seller||'WA-Ci GbR\nAlte Kellerbergstraße 5\n73547 Lorch',taxId=ref.taxId||'83083/78746';
@@ -129,16 +129,16 @@ const office=(()=>{
         return '<div class="invItem'+(short?' catShort':'')+'"><span class="invBadge">'+(i+1)+'</span><div><strong>'+
           escape(item.title)+'</strong>'+detail+'</div><strong class="invAmount">Auf Anfrage</strong></div>';
       }
-      const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${catalogPriceMarkup(item)}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${catalogPriceMarkup(item)}<small>netto je Einheit</small></strong></div>`}).join('');
+      const l=item.line;if(short)return `<div class="invItem catShort"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong></div><strong class="invAmount">${school&&l.included?'Kostenlos':catalogPriceMarkup(item)}${recurring(l)?'<small>netto je '+(l.period==='month'?'Monat':'Jahr')+'</small>':''}</strong></div>`;return `<div class="invItem"><span class="invBadge">${i+1}</span><div><strong>${escape(l.label)}${l.annotation?' ('+escape(l.annotation)+')':''}</strong><em>${recurring(l)?periods[l.period]+' · je '+(l.period==='month'?'Monat':'Jahr')+'\n':''}${escape(l.description||'')}${l.discount?' · Rabatt '+percentText(l.discount):''}${l.tax?' · '+l.tax+' % USt.':''}</em></div><strong class="invAmount">${catalogPriceMarkup(item)}<small>netto je Einheit</small></strong></div>`}).join('');
     const sample=paper({kind:'quote',number:'',date:'',lines:[],seller:'',customer:'',discount:0}),headImg=/<img class="invHead"[^>]*>/.exec(sample)[0],footImg=/<div class="invFoot">(<img [^>]*>)/.exec(sample)[1];
     const page=`<article class="invoicePage">${headImg}<div class="invBody">
-      <div class="invAddress"><div><div class="invSender">${escape(seller.split('\n').join(' · '))}</div><div class="invRecipient"><b>Leistungsübersicht${short?' (Kurzfassung)':''}</b><br>Web, Apps &amp; Corporate Identity</div></div>
-      <div class="invMeta">${field('STAND',date(today()))}${field('LEISTUNGEN',String(items.length))}${field('PREISANGABEN','netto je Einheit')}${field('KONTAKT','kontakt@wa-ci.de')}</div></div>
+      <div class="invAddress"><div><div class="invSender">${escape(seller.split('\n').join(' · '))}</div><div class="invRecipient"><b>Leistungsübersicht${short?' (Kurzfassung)':''}</b><br>${school?'SchulDOT · '+escape(String(school.students))+' Schüler':'Web, Apps &amp; Corporate Identity'}</div></div>
+      <div class="invMeta">${field('STAND',date(today()))}${field('LEISTUNGEN',String(items.length))}${field('PREISANGABEN',school?'netto je Schuljahr':'netto je Einheit')}${field('KONTAKT','kontakt@wa-ci.de')}</div></div>
       <div class="invTitle">Leistungskatalog<span aria-hidden="true" class="invDot"></span></div>Sehr geehrte Damen und Herren,
-      <div class="invIntro">${short?'hier finden Sie eine kompakte Übersicht unserer Leistungen mit den aktuellen Preisen.':'hier finden Sie eine Übersicht unserer Leistungen mit den aktuellen Preisen.'}</div>
+      <div class="invIntro">${school?escape(school.intro):short?'hier finden Sie eine kompakte Übersicht unserer Leistungen mit den aktuellen Preisen.':'hier finden Sie eine Übersicht unserer Leistungen mit den aktuellen Preisen.'}</div>
       <div class="invCols"><b>POS.</b><b>LEISTUNG</b><b class="invAmount">PREIS</b></div>
       ${rows}
-      <div class="invPay" style="margin-top:22pt"><div style="padding-right:16pt"><small>HINWEIS</small>${ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.':'Alle Preise netto zzgl. gesetzlicher Umsatzsteuer.'}<br>Preise je Einheit; den Gesamtbetrag nennt Ihr Angebot.</div>
+      <div class="invPay" style="margin-top:22pt"><div style="padding-right:16pt"><small>HINWEIS</small>${ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.':'Alle Preise netto zzgl. gesetzlicher Umsatzsteuer.'}<br>${school?escape(school.note):'Preise je Einheit; den Gesamtbetrag nennt Ihr Angebot.'}</div>
       <div><small>KONTAKT</small>WA-Ci GbR<br>kontakt@wa-ci.de<br>www.wa-ci.de</div></div></div>
       <div class="invFoot">${footImg}<div class="invTax">${escape(taxId?'Steuernummer '+taxId:'')}<br>${ku?'Kleinunternehmer gemäß § 19 UStG':''}</div></div></article>`;
     return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>'+invoiceStyle+'.invAmount small{display:block;font-size:6.8pt;color:#536279;font-weight:normal;letter-spacing:.2pt;margin-top:2pt}.invItem.catShort{padding-top:7pt;padding-bottom:7pt;align-items:center}</style></head><body>'+page+'</body></html>';
@@ -519,7 +519,7 @@ const office=(()=>{
     const html='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>'+invoiceStyle+'</style></head><body>'+paper(preview)+'</body></html>';
     try{await wa.officePrint({name:preview.number,html})}catch(e){el('docPreview').querySelector('.err').textContent=e.message}
   };
-  return {load:r=>{records=r},render,clear(){
+  return {load:r=>{records=r},render,schoolCatalog:(items,summary)=>catalogHtml(items,'short',summary),clear(){
     records=[];editing=null;preview=null;comparison.clear();el('ideaForm').reset();el('ideaList').replaceChildren();el('clusterOptions').replaceChildren();
     for(const id of ['taskEditor','docEditor','docPreview','masterEditor','catalogEditor','templateEditor'])if(el(id).open)el(id).close();
     for(const id of ['taskList','quoteList','invoiceList','paper','positions','clientsList','projectsList','openList','followList','linkChoices','catalogList','templateList','catalogPicker','catalogPosition','comparePicker','comparePanels'])el(id).replaceChildren();
