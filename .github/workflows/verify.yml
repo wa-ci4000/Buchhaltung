@@ -33,38 +33,22 @@ jobs:
           gradle-version: '8.11.1'
       - run: npm ci --prefix desktop --omit=dev --ignore-scripts
       - run: python3 android/prepare.py
-      - run: gradle -p android assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Buchhaltung-Android-Debug
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - name: Release-APK bauen
-        if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dd1948be95e2b5b527667688723c09f52b85b2a7' && github.event.head_commit.message == 'Windows-Update nach grünen Tests unabhängig von der Mac-Warteschlange freigeben'
-        run: gradle -p android assembleRelease
-      - name: Bestehende Android-Signatur verwenden
-        if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dd1948be95e2b5b527667688723c09f52b85b2a7' && github.event.head_commit.message == 'Windows-Update nach grünen Tests unabhängig von der Mac-Warteschlange freigeben'
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: gradle -p android assembleRelease
+      - name: Unsignierte Release-APK prüfen
         run: |
           set -euo pipefail
-          if [[ -z "$KS" || -z "$PW" ]]; then
-            echo "::warning::Android-Signierschlüssel oder Passwort fehlt. Keine Debug-APK im Release."
-            exit 0
-          fi
-          key="$RUNNER_TEMP/wa-ci.p12"
-          trap 'rm -f "$key"' EXIT
-          umask 077
-          printf '%s' "$KS" | base64 -d > "$key"
+          apk=WA-Ci-Buchhaltung-2.0.1-unsigned.apk
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+          unzip -tq "$apk"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" sign --ks "$key" --ks-pass env:PW --out WA-Ci-Buchhaltung.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$bt/apksigner" verify --verbose --print-certs WA-Ci-Buchhaltung.apk
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/package-info"
+          grep "^package: name='de.waci.buchhaltung'.*versionName='2.0.1'" "$RUNNER_TEMP/package-info"
+          if "$bt/apksigner" verify "$apk"; then echo 'Unerwartet signierte APK'; exit 1; fi
       - uses: actions/upload-artifact@v4
-        if: hashFiles('WA-Ci-Buchhaltung.apk') != ''
         with:
-          name: Buchhaltung-Android-Release
-          path: WA-Ci-Buchhaltung.apk
+          name: Android-Unsigned
+          path: WA-Ci-Buchhaltung-2.0.1-unsigned.apk
+          if-no-files-found: error
   desktop:
     runs-on: windows-2022
     defaults:
@@ -107,9 +91,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15-intel
             target: --mac dmg --arm64
-          - os: macos-latest
+          - os: macos-15-intel
             target: --mac dmg --x64
     runs-on: ${{ matrix.os }}
     defaults:
@@ -134,53 +118,33 @@ jobs:
           name: Mac-${{ strategy.job-index }}
           path: desktop/dist/*.dmg
           if-no-files-found: error
-  release:
-    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dd1948be95e2b5b527667688723c09f52b85b2a7' && github.event.head_commit.message == 'Windows-Update nach grünen Tests unabhängig von der Mac-Warteschlange freigeben'
-    needs: [tests, android, desktop]
+  android-download:
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
+    needs: [tests, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: packages
-      - name: Stabiles Release mit Windows-Updateindex
+          name: Android-Unsigned
+      - name: Unsigned APK separat bereitstellen
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v1.2.10
-          mkdir release
-          base=WA-Ci-Buchhaltung-Setup-2.0.1.exe
-          cp packages/Buchhaltung-Windows/*Setup*.exe "release/$base"
-          cp packages/Buchhaltung-Windows/*Setup*.exe.blockmap "release/$base.blockmap"
-          cat > notes.md <<'END'
-          WA-Ci Business OS mit SchulDOT, variablen Preisen, Schulverwaltung, Vertragsfristen, Monatsentwürfen, Zahlungen, Mahnwesen, SFTP-Sicherungen und lokalem Copilot.
-
-          Vor dem Update den Tresor sichern und alle Geräte gemeinsam aktualisieren. Windows über die installierte Version oder Setup aktualisieren. Für macOS erfolgt die Installation manuell. DMGs werden nach erfolgreichem Mac-Build ergänzt (lokal signiert, nicht notarisiert).
-          END
-          if test -f packages/Buchhaltung-Android-Release/WA-Ci-Buchhaltung.apk; then
-            cp packages/Buchhaltung-Android-Release/WA-Ci-Buchhaltung.apk release/
-          else
-            echo 'Für Android liegt in diesem Release keine signierte APK vor.' >> notes.md
-          fi
-          sum=$(openssl dgst -sha512 -binary "release/$base" | openssl base64 -A)
-          size=$(stat -c %s "release/$base")
-          cat > release/latest.yml <<END
-          version: 2.0.1
-          files:
-            - url: $base
-              sha512: $sum
-              size: $size
-          path: $base
-          sha512: $sum
-          releaseDate: '$(date -u +%FT%T.000Z)'
-          END
-          gh release create v2.0.1 --draft --target "$GITHUB_SHA" --title 'WA-Ci Business OS 2.0.1' --notes-file notes.md release/*
-          gh release edit v2.0.1 --draft=false --latest
+          apk=WA-Ci-Buchhaltung-2.0.1-unsigned.apk
+          test "$(gh api "repos/$GH_REPO/releases/tags/v2.0.1" --jq .target_commitish)" = dcf3381e62959031a1bf27e657b8190ffcca389d
+          gh release upload v2.0.1 "$apk"
+          gh release view v2.0.1 --json body --jq .body > notes.md
+          sed -i '/^Für Android liegt in diesem Release/d' notes.md
+          echo 'Android: Die APK ist unsigniert. Vor der Installation selbst signieren. Für bestehende Installationen ist der bisherige Signierschlüssel erforderlich.' >> notes.md
+          gh release edit v2.0.1 --notes-file notes.md
+          curl -fsSL "https://github.com/$GH_REPO/releases/download/v2.0.1/$apk" -o check.apk
+          cmp "$apk" check.apk
   update-check:
-    needs: release
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +163,8 @@ jobs:
           done
           exit 1
   mac-downloads:
-    needs: [release, macos]
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'dcf3381e62959031a1bf27e657b8190ffcca389d' && github.event.head_commit.message == 'Android nur unsigniert ausliefern und den öffentlichen Windows-Feed live prüfen'
+    needs: [tests, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

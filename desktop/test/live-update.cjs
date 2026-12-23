@@ -7,11 +7,12 @@ const {version,build}=require('../package.json');
 async function check(){
   const provider=new GitHubProvider(build.publish[0],{allowPrerelease:false,currentVersion:'1.2.10'},{platform:'win32'});
   // Use Node's fetch instead of Electron's network transport on the Linux CI runner.
-  provider.httpRequest=async(url,headers)=>{
+  provider.executor={request:async({protocol,hostname,path,headers})=>{
+    const url=new URL(path,protocol+'//'+hostname);
     const response=await fetch(url,{headers});
     assert.ok(response.ok,url.pathname+' '+response.status);
     return response.text();
-  };
+  }};
   const info=await provider.getLatestVersion();
   assert.equal(info.version,version);
   assert.equal(info.tag,'v'+version);
