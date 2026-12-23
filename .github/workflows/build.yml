@@ -1,7 +1,5 @@
-name: Buchhaltung 1.2.3
+name: Archivbuild Buchhaltung 1.2.3
 on:
-  push:
-    paths: ['.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: read

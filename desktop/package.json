@@ -1,0 +1,106 @@
+{
+  "name": "wa-ci-buchhaltung",
+  "version": "2.0.3",
+  "description": "Buchhaltung WA-Ci GbR (offline, verschlüsselt, mit Abgleich für zwei Benutzer)",
+  "main": "main.js",
+  "author": "WA-Ci GbR",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/business.cjs && node test/dot.cjs && node test/booking-ui.cjs && node test/booking.cjs && node test/service-catalog.cjs && node test/optional-quote.cjs && node test/catalog-button.cjs && node test/sync-test.js && node test/sftp-test.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:mac": "electron-builder --mac dmg zip"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12",
+    "sql.js": "^1.17.0",
+    "yauzl": "2.10.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "jsdom": "26.1.0"
+  },
+  "build": {
+    "appId": "de.waci.buchhaltung",
+    "productName": "WA-Ci Buchhaltung",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "extraResources": [
+        {
+          "from": "native/win32-${arch}",
+          "to": "sftp",
+          "filter": [
+            "askpass*",
+            "receipt-ocr*"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "category": "public.app-category.finance",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extraResources": [
+        {
+          "from": "native/darwin-${arch}",
+          "to": "sftp",
+          "filter": [
+            "askpass*",
+            "receipt-ocr*"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "dmg": {
+      "title": "WA-Ci Buchhaltung"
+    },
+    "beforePack": "./tools/build-askpass.js",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "wa-ci4000",
+        "repo": "Buchhaltung",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wa-ci4000/Buchhaltung.git"
+  }
+}

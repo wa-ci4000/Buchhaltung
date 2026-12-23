@@ -1,0 +1,217 @@
+name: WA-Ci Business OS
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix desktop
+      - run: npm test --prefix desktop
+      - run: sudo apt-get update -qq && sudo apt-get install -y openssh-server openssh-sftp-server
+      - run: bash test/password-server.sh
+        working-directory: desktop
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: npm ci --prefix desktop --omit=dev --ignore-scripts
+      - run: python3 android/prepare.py
+      - run: gradle -p android assembleRelease
+      - name: Unsignierte Release-APK prüfen
+        run: |
+          set -euo pipefail
+          apk=WA-Ci-Buchhaltung-2.0.3-unsigned.apk
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+          unzip -tq "$apk"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/package-info"
+          grep "^package: name='de.waci.buchhaltung'.*versionName='2.0.3'" "$RUNNER_TEMP/package-info"
+          if "$bt/apksigner" verify "$apk"; then echo 'Unerwartet signierte APK'; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-Unsigned
+          path: WA-Ci-Buchhaltung-2.0.3-unsigned.apk
+          if-no-files-found: error
+  desktop:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - run: npm ci
+      - name: PDF-Ausgabe und Bedienung
+        shell: pwsh
+        run: |
+          python -m pip install pypdf pymupdf
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($scale in '1','1.25','1.5','1.75','2') {
+            $env:DPR=$scale
+            npx --no-install electron test/preview-pixels.cjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          foreach ($test in 'catalog-pdf','catalog-behavior','catalog-short-pdf','repeat-header','invoice-footer','update-ui-states') {
+            npx --no-install electron "test/$test.cjs"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - run: npx --no-install electron-builder --win nsis --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Buchhaltung-Windows
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
+          if-no-files-found: error
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            target: --mac dmg --arm64
+          - os: macos-15-intel
+            target: --mac dmg --x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - run: npm ci
+      - run: npx --no-install electron-builder ${{ matrix.target }} --publish never
+      - name: macOS-App und lokale Signatur prüfen
+        run: bash tools/mac-local-sign.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-${{ strategy.job-index }}
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+  windows-feed:
+    if: github.event.before == 'cbe9c8183df0c22f2bd1d53092be903c3161c84e'
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Updater mit der bisher veröffentlichten Windows-Konfiguration prüfen
+        run: |
+          curl.exe -fsSL --retry 3 https://github.com/wa-ci4000/Buchhaltung/releases/download/v2.0.2/WA-Ci-Buchhaltung-Setup-2.0.2.exe -o setup.exe
+          7z x setup.exe -oarchive -y | Out-Null
+          $archive = Get-ChildItem archive -Recurse -Filter 'app-64.7z' | Select-Object -First 1
+          if (!$archive) { throw 'NSIS-Archiv fehlt' }
+          7z x $archive.FullName -oprevious -y | Out-Null
+          if (!(Test-Path previous/resources/app.asar)) { throw 'App fehlt' }
+          $env:FROM_VERSION='2.0.1'
+          $env:EXPECT_VERSION='2.0.2'
+          npx --no-install electron test/windows-feed.cjs
+  release:
+    if: github.event_name == 'push' && github.repository == 'wa-ci4000/Buchhaltung' && github.ref == 'refs/heads/fix/buchhaltung-1.2.11' && github.event.before == 'cbe9c8183df0c22f2bd1d53092be903c3161c84e' && github.event.head_commit.message == 'Release 2.0.3 mit Windows-Versionsprüfung im nativen Updater'
+    needs: [tests, desktop, android, windows-feed]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - name: Updater-Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v2.0.2
+          mkdir release
+          base=WA-Ci-Buchhaltung-Setup-2.0.3.exe
+          cp packages/Buchhaltung-Windows/*Setup*.exe "release/$base"
+          cp packages/Buchhaltung-Windows/*Setup*.exe.blockmap "release/$base.blockmap"
+          cp packages/Android-Unsigned/WA-Ci-Buchhaltung-2.0.3-unsigned.apk release/
+          sum=$(openssl dgst -sha512 -binary "release/$base" | openssl base64 -A)
+          size=$(stat -c %s "release/$base")
+          cat > release/latest.yml <<END
+          version: 2.0.3
+          files:
+            - url: $base
+              sha512: $sum
+              size: $size
+          path: $base
+          sha512: $sum
+          releaseDate: '$(date -u +%FT%T.000Z)'
+          END
+          gh release create v2.0.3 --draft --target "$GITHUB_SHA" --title 'WA-Ci Business OS 2.0.3' --notes 'SchulDOT: Angehakte Module direkt in ein bearbeitbares Angebot übernehmen. Mengenrabatt, Inklusivmodule und einmaliges Schuldesign werden berücksichtigt. Windows prüft die stabile Version direkt über GitHub. Die Android-APK ist unsigniert.' release/*
+          gh release edit v2.0.3 --draft=false --latest
+  update-check:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --omit=dev --prefix desktop
+      - name: Öffentlichen Update-Feed und Setup prüfen
+        working-directory: desktop
+        run: |
+          for n in 1 2 3 4 5; do
+            if node test/live-update.cjs; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+  mac-downloads:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Mac-*
+      - name: Geprüfte DMGs ergänzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cp Mac-0/*.dmg WA-Ci-Buchhaltung-2.0.3-arm64.dmg
+          cp Mac-1/*.dmg WA-Ci-Buchhaltung-2.0.3-x64.dmg
+          gh release upload v2.0.3 WA-Ci-Buchhaltung-2.0.3-*.dmg
